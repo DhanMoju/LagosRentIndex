@@ -28,3 +28,5 @@ Push this folder to a GitHub repo, then in Workers & Pages connect the repo (bui
 
 ## Before launch
 Have a lawyer read `privacy.html` and `terms.html`. They are plain-language drafts, not legal advice.
+
+Auto-deploys from GitHub (main) via Cloudflare Workers Builds.
