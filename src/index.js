@@ -51,7 +51,7 @@ function ensureSchema(env) {
   if (!schemaReady) schemaReady = (async () => {
     const cols = await env.DB.prepare("SELECT name FROM pragma_table_info('submissions')").all();
     const have = new Set((cols.results || []).map((c) => c.name));
-    for (const c of ['agency_fee', 'legal_fee', 'caution_fee']) {
+    for (const c of ['agency_fee', 'legal_fee', 'caution_fee', 'unchecked']) {
       if (!have.has(c)) { try { await env.DB.exec('ALTER TABLE submissions ADD COLUMN ' + c + ' INTEGER'); } catch (e) { if (!/duplicate column/i.test(String(e))) throw e; } }
     }
     await env.DB.exec("CREATE TABLE IF NOT EXISTS suggestions (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'new', ip_hash TEXT, created_at INTEGER NOT NULL)");
@@ -93,31 +93,39 @@ async function submit(req, env) {
     fees[key] = n;
   }
 
-  // Turnstile
+  // Turnstile. If the visitor's browser could not load the check, accept the report as unchecked:
+  // it always waits for review, with tighter limits.
   const token = String(b.token || '');
-  if (!token) return fail(400, 'Complete the check first.');
+  const unchecked = !token && b.unchecked === true;
+  if (!token && !unchecked) return fail(400, 'Complete the check first.');
   const ip = req.headers.get('cf-connecting-ip') || '';
-  const form = new FormData();
-  form.append('secret', env.TURNSTILE_SECRET); form.append('response', token); if (ip) form.append('remoteip', ip);
-  let ok = false, codes = '';
-  try {
-    const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: form });
-    const j = await r.json();
-    ok = !!j.success; codes = (j['error-codes'] || []).join(', ');
-  } catch (e) { return fail(503, 'Could not run the check. Try again in a moment.'); }
-  if (!ok) return fail(400, 'The check did not pass' + (codes ? ' (' + codes + ')' : '') + '. Try again.');
+  if (token) {
+    const form = new FormData();
+    form.append('secret', env.TURNSTILE_SECRET); form.append('response', token); if (ip) form.append('remoteip', ip);
+    let ok = false, codes = '';
+    try {
+      const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: form });
+      const j = await r.json();
+      ok = !!j.success; codes = (j['error-codes'] || []).join(', ');
+    } catch (e) { return fail(503, 'Could not run the check. Try again in a moment.'); }
+    if (!ok) return fail(400, 'The check did not pass' + (codes ? ' (' + codes + ')' : '') + '. Try again.');
+  }
 
   const now = Date.now();
   const ipHash = await sha256((env.IP_SALT || '') + '|' + ip);
   // clear old ip hashes (30 days), then rate limit: 5 per 24h per visitor
   await env.DB.prepare('UPDATE submissions SET ip_hash = NULL WHERE ip_hash IS NOT NULL AND created_at < ?').bind(now - 30 * DAY).run();
   const c = await env.DB.prepare('SELECT COUNT(*) AS n FROM submissions WHERE ip_hash = ? AND created_at > ?').bind(ipHash, now - DAY).first();
-  if (c && c.n >= 5) return fail(429, 'That is the daily limit. Come back tomorrow.');
+  if (c && c.n >= (unchecked ? 2 : 5)) return fail(429, 'That is the daily limit. Come back tomorrow.');
+  if (unchecked) {
+    const g = await env.DB.prepare('SELECT COUNT(*) AS n FROM submissions WHERE unchecked = 1 AND created_at > ?').bind(now - DAY).first();
+    if (g && g.n >= 30) return fail(429, 'Too many reports are waiting right now. Try again tomorrow.');
+  }
   const dup = await env.DB.prepare('SELECT 1 FROM submissions WHERE ip_hash = ? AND area = ? AND type = ? AND rent = ? AND created_at > ?').bind(ipHash, area, type, rent, now - DAY).first();
   if (dup) return json({ ok: true });
 
-  await env.DB.prepare('INSERT INTO submissions (area, place, type, kind, rent, seen_on, status, ip_hash, created_at, agency_fee, legal_fee, caution_fee) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
-    .bind(area, place, type, kind, rent, seenOn, looksNormal(area, type, rent, place, env) ? 'approved' : 'pending', ipHash, now, fees.agencyFee, fees.legalFee, fees.cautionFee).run();
+  await env.DB.prepare('INSERT INTO submissions (area, place, type, kind, rent, seen_on, status, ip_hash, created_at, agency_fee, legal_fee, caution_fee, unchecked) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
+    .bind(area, place, type, kind, rent, seenOn, !unchecked && looksNormal(area, type, rent, place, env) ? 'approved' : 'pending', ipHash, now, fees.agencyFee, fees.legalFee, fees.cautionFee, unchecked ? 1 : 0).run();
   return json({ ok: true });
 }
 
@@ -201,7 +209,7 @@ async function admin(req, env, path) {
   const auth = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
   if (!env.ADMIN_TOKEN || !safeEqual(auth, env.ADMIN_TOKEN)) return fail(401, 'Not authorised.');
   if (path === '/api/admin/pending' && req.method === 'GET') {
-    const { results } = await env.DB.prepare("SELECT id, area, place, type, kind, rent, seen_on, created_at, " + FEE_COLS + " FROM submissions WHERE status = 'pending' ORDER BY created_at ASC LIMIT 200").all();
+    const { results } = await env.DB.prepare("SELECT id, area, place, type, kind, rent, seen_on, created_at, unchecked, " + FEE_COLS + " FROM submissions WHERE status = 'pending' ORDER BY created_at ASC LIMIT 200").all();
     return json({ pending: results });
   }
   if (path === '/api/admin/all' && req.method === 'GET') {
@@ -210,7 +218,7 @@ async function admin(req, env, path) {
     const where = ['approved', 'pending', 'rejected'].includes(st) ? 'WHERE status = ?' : '';
     const args = where ? [st] : [];
     const total = await env.DB.prepare('SELECT COUNT(*) AS n FROM submissions ' + where).bind(...args).first();
-    const { results } = await env.DB.prepare('SELECT id, area, place, type, kind, rent, seen_on, status, created_at, ' + FEE_COLS + ' FROM submissions ' + where + ' ORDER BY created_at DESC LIMIT 50 OFFSET ?').bind(...args, offset).all();
+    const { results } = await env.DB.prepare('SELECT id, area, place, type, kind, rent, seen_on, status, created_at, unchecked, ' + FEE_COLS + ' FROM submissions ' + where + ' ORDER BY created_at DESC LIMIT 50 OFFSET ?').bind(...args, offset).all();
     const rows = results.map((r) => {
       const t = TYPICAL[r.area + '|' + r.type];
       return Object.assign({}, r, { odd: !t || r.rent < t[0] * 0.4 || r.rent > t[1] * 2.5 });

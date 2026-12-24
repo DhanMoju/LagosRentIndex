@@ -412,7 +412,7 @@
     $('f-date').value = iso; $('f-date').max = iso;
   }
   function digitsOf(id) { var d = $(id).value.replace(/\D/g, ''); return d ? parseInt(d, 10) : null; }
-  var msg = $('f-msg'), tsToken = '', tsId = null;
+  var msg = $('f-msg'), tsToken = '', tsId = null, tsFailed = false;
   function say(t, c) { msg.textContent = t; msg.className = 'msg ' + (c || ''); }
 
   function mountTurnstile() {
@@ -420,9 +420,9 @@
     var key = (window.SITE && window.SITE.turnstileSiteKey) || '';
     if (!key) { say('The spam check is not set up yet.', 'err'); return; }
     tsId = window.turnstile.render('#ts', { sitekey: key,
-      callback: function (t) { tsToken = t; say('', ''); }, 'expired-callback': function () { tsToken = ''; },
-      'timeout-callback': function () { tsToken = ''; say('The check timed out. Tap the box again, or refresh the page.', 'err'); },
-      'error-callback': function (code) { tsToken = ''; say('The human check could not load' + (code ? ' (error ' + code + ')' : '') + '. Refresh, turn off any VPN or Private Relay, or try another browser.', 'err'); return true; } });
+      callback: function (t) { tsToken = t; tsFailed = false; say('', ''); }, 'expired-callback': function () { tsToken = ''; },
+      'timeout-callback': function () { tsToken = ''; tsFailed = true; say('The check timed out. You can still send. Your report will be reviewed before it shows.', 'err'); },
+      'error-callback': function (code) { tsToken = ''; tsFailed = true; say('The human check could not load' + (code ? ' (error ' + code + ')' : '') + '. You can still send. Your report will be reviewed before it shows.', 'err'); return true; } });
   }
   (function wait(n) { if (window.turnstile) mountTurnstile(); else if (n < 50) setTimeout(function () { wait(n + 1); }, 200); })(0);
 
@@ -432,11 +432,11 @@
     if (!area) { say('Choose the area first.', 'err'); return; }
     if (!(rent >= 50000 && rent <= 100000000)) { say('Enter the yearly rent in naira, from \u20A650,000 up.', 'err'); return; }
     if (!$('f-date').value) { say('Add the date you saw this price.', 'err'); return; }
-    if (!tsToken) { say('Complete the check above first.', 'err'); return; }
+    if (!tsToken && !tsFailed) { say('Complete the check above first.', 'err'); return; }
     var btn = $('f-submit'); btn.disabled = true; say('Sending\u2026', '');
     fetch('/api/submit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
       area: area, place: $('f-place').value.trim(), type: $('f-type').value, kind: $('f-kind').value, rent: Math.round(rent),
-      seenOn: $('f-date').value, token: tsToken, website: $('f-hp').value,
+      seenOn: $('f-date').value, token: tsToken, unchecked: !tsToken && tsFailed, website: $('f-hp').value,
       agencyFee: digitsOf('f-agency'), legalFee: digitsOf('f-legal'), cautionFee: digitsOf('f-caution') }) })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (res) {
