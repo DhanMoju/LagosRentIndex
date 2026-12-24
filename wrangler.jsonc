@@ -1,0 +1,14 @@
+{
+  "name": "lagos-rent-index",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "vars": { "AUTO_APPROVE": "true" },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "lagos-rent-index", "database_id": "d48a8297-3ce9-4dc0-9136-fb0e5aede4dd" }
+  ]
+}

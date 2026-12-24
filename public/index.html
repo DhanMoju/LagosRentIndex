@@ -1,0 +1,733 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lagos Rent Index</title>
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="claude:search" content="Compare what rent costs across Lagos areas and flat types. Set a yearly rent budget or total cash, see agency, legal and caution fees added on, and which areas fit. Each price shows its source and date. A dark, data-first price index, like a salary index for rent. Also called a rent calculator or Lagos house rent comparison.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Instrument+Sans:wght@400;500;600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout concept: a data-first single column. Hero states the claim, a drifting strip of area names proves breadth,
+   then one control panel (budget + move-in fees) drives a ranked list. White ground, one money-green accent, mono numerals. */
+:root {
+  --bg: #FFFFFF;
+  --surface: #F7F8F5;
+  --surface-2: #ECEFE9;
+  --line: #DCE1D6;
+  --fg: #14181A;
+  --muted: #5A6358;
+  --accent: #14703F;
+  --accent-ink: #FFFFFF;
+  --accent-soft: rgba(20, 112, 63, .10);
+  --info: #2C5C9A;
+  --info-soft: rgba(44, 92, 154, .10);
+  --warn: #8A5F00;
+  --warn-soft: rgba(138, 95, 0, .11);
+  --neutral-soft: rgba(90, 99, 88, .12);
+  --font-display: "Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif;
+  --font-body: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-num: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 48px;
+}
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; letter-spacing: -.02em; line-height: 1.08; }
+p { margin: 0; }
+a { color: inherit; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wrap { max-width: 1080px; margin-inline: auto; }
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+.eyebrow { font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+
+/* nav */
+.nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 18px; }
+.brand { display: flex; align-items: center; gap: 10px; font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; text-decoration: none; }
+.brand-mark { width: 26px; height: 26px; border-radius: 7px; background: var(--accent); display: grid; place-items: center; }
+.brand-mark svg { width: 16px; height: 16px; }
+.nav-links { display: flex; align-items: center; gap: 22px; font-size: .9rem; }
+.nav-links a { text-decoration: none; color: var(--muted); }
+.nav-links a:hover { color: var(--fg); }
+.nav-links a.btn, .nav-links a.btn:hover { color: var(--accent-ink); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; cursor: pointer; text-decoration: none;
+  background: var(--accent); color: var(--accent-ink); font-weight: 600; padding: 10px 16px; border-radius: 10px; min-height: 40px; }
+.btn:hover { filter: brightness(1.08); }
+.btn[disabled] { opacity: .6; cursor: not-allowed; filter: none; }
+.btn-ghost { background: transparent; color: var(--fg); border: 1px solid var(--line); }
+.btn-ghost:hover { border-color: var(--muted); filter: none; }
+.btn-sm { padding: 6px 12px; min-height: 32px; font-size: .84rem; border-radius: 8px; }
+@media (max-width: 640px) { .nav-links a.hide-sm { display: none; } .nav-links { gap: 14px; } }
+
+/* hero */
+.hero { padding-block: 44px 28px; }
+.hero h1 { font-size: clamp(2.3rem, 7.2vw, 4.4rem); max-width: 15ch; font-weight: 700; }
+.hero h1 em { font-style: normal; color: var(--accent); }
+.hero .lede { margin-top: 18px; color: var(--muted); max-width: 52ch; font-size: 1.05rem; }
+.stats { display: flex; flex-wrap: wrap; gap: 10px 32px; margin-top: 28px; }
+.stat b { display: block; font-family: var(--font-num); font-size: 1.5rem; font-weight: 500; }
+.stat span { font-size: .8rem; color: var(--muted); }
+
+/* marquee */
+.marquee { overflow: hidden; border-block: 1px solid var(--line); padding-block: 14px; margin-block: 8px 40px;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
+.track { display: flex; gap: 10px; width: max-content; animation: drift 70s linear infinite; }
+.pill { white-space: nowrap; padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px; font-size: .85rem; color: var(--muted); background: var(--surface); }
+@keyframes drift { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) {
+  .track { animation: none; width: auto; flex-wrap: wrap; }
+  .track .dup { display: none; }
+  html { scroll-behavior: auto; }
+}
+
+/* sections */
+section { padding-block: 28px; }
+.sec-head { display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px; }
+.sec-head h2 { font-size: clamp(1.5rem, 4vw, 2.1rem); }
+.sec-head p { color: var(--muted); max-width: 60ch; }
+
+/* calculator */
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 22px; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 28px; }
+@media (max-width: 820px) { .panel { grid-template-columns: minmax(0, 1fr); padding: 18px; } }
+.field-label { display: block; font-size: .8rem; color: var(--muted); margin-bottom: 6px; }
+.amount-row { display: flex; align-items: baseline; gap: 6px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+.amount-row .cur { font-family: var(--font-num); font-size: clamp(1.6rem, 5vw, 2.4rem); color: var(--muted); }
+#amount { background: transparent; border: 0; outline: 0; width: 100%; min-width: 0; font-family: var(--font-num); font-size: clamp(2.2rem, 8vw, 3.6rem); font-weight: 500; letter-spacing: -.02em; padding: 0; }
+.amount-row:focus-within { border-color: var(--accent); }
+.slider-wrap { margin-top: 14px; }
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; background: transparent; margin: 0; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--accent) var(--pct, 3%), var(--line) var(--pct, 3%)); }
+input[type=range]::-moz-range-track { height: 6px; border-radius: 3px; background: var(--line); }
+input[type=range]::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--accent); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); border: 4px solid var(--surface); box-shadow: 0 0 0 1px var(--accent); margin-top: -10px; }
+input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--accent); border: 4px solid var(--surface); box-shadow: 0 0 0 1px var(--accent); }
+.scale { display: flex; justify-content: space-between; font-family: var(--font-num); font-size: .72rem; color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { border: 1px solid var(--line); background: transparent; border-radius: 999px; padding: 6px 13px; cursor: pointer; font-size: .86rem; min-height: 34px; color: var(--fg); }
+.chip:hover { border-color: var(--muted); }
+.chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.chip[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
+.quick { margin-top: 12px; }
+.hint { font-size: .8rem; color: var(--muted); margin-top: 10px; }
+
+/* filters */
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-block: 28px 18px; }
+.filters .grow { flex: 1 1 220px; min-width: 0; }
+.input, select.input { width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; min-height: 42px; }
+.input:focus { border-color: var(--accent); outline: 0; }
+select.input { appearance: none; -webkit-appearance: none; padding-right: 32px; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 17px) 18px, calc(100% - 12px) 18px; background-size: 5px 5px; background-repeat: no-repeat; }
+.group-title { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 26px 0 12px; }
+.group-title h3 { font-size: 1.15rem; }
+.group-title span { font-size: .82rem; color: var(--muted); }
+
+/* cards */
+.cards { display: grid; gap: 12px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, .85fr); gap: 18px 24px; align-items: start; }
+@media (max-width: 860px) { .card { grid-template-columns: minmax(0, 1fr); } }
+.card h3 { font-size: 1.25rem; }
+.company { font-size: .82rem; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
+.badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.badge { font-size: .72rem; font-weight: 600; letter-spacing: .02em; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+.b-approved { background: var(--accent-soft); color: var(--accent); }
+.b-cbn { background: var(--info-soft); color: var(--info); }
+.b-unverified { background: var(--neutral-soft); color: var(--muted); }
+.b-verified { background: var(--accent-soft); color: var(--accent); }
+.b-estimate { background: var(--warn-soft); color: var(--warn); }
+.rate-line { font-size: .9rem; margin-bottom: 10px; }
+.rate-line b { font-family: var(--font-num); font-weight: 500; }
+.result dl { margin: 0; display: grid; gap: 10px; }
+.result dt { font-size: .76rem; color: var(--muted); }
+.result dd { margin: 0; font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 1.35rem; overflow-wrap: anywhere; }
+.result dd.total { color: var(--accent); font-size: 1.5rem; }
+.result .na { color: var(--muted); font-size: .9rem; }
+.card-foot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; border-top: 1px solid var(--line); padding-top: 12px; font-size: .8rem; color: var(--muted); }
+.card-foot .warn { color: var(--warn); }
+.minis { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 10px; }
+.mini { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.mini-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.mini h3 { font-size: 1.02rem; }
+.mini .warn { font-size: .78rem; color: var(--warn); }
+.mini-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; }
+.empty { border: 1px dashed var(--line); border-radius: 12px; padding: 22px; color: var(--muted); text-align: center; }
+
+/* submissions + form */
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+table { width: 100%; border-collapse: collapse; min-width: 640px; }
+th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); font-size: .88rem; white-space: nowrap; }
+th { font-size: .74rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+tr:last-child td { border-bottom: 0; }
+.form { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 22px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 16px; }
+.form .full { grid-column: 1 / -1; }
+.form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.msg { font-size: .88rem; }
+.msg.ok { color: var(--accent); }
+.msg.err { color: var(--warn); }
+
+/* how it works */
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 14px; }
+.col { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+.col h3 { font-size: 1.1rem; }
+.col p, .col li { color: var(--muted); font-size: .9rem; }
+.col ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.formula { font-family: var(--font-num); font-size: .84rem; background: var(--surface-2); border-radius: 8px; padding: 10px 12px; color: var(--fg); overflow-wrap: anywhere; }
+
+/* footer */
+footer { border-top: 1px solid var(--line); margin-top: 40px; padding-top: 32px; }
+.foot-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)); gap: 28px; }
+@media (max-width: 760px) { .foot-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .foot-grid > :first-child { grid-column: 1 / -1; } }
+footer h4 { margin: 0 0 10px; font-size: .74rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+footer ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: .9rem; }
+footer ul a { text-decoration: none; color: var(--fg); }
+footer ul a:hover { color: var(--accent); }
+.disclaimer { margin-top: 28px; padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); display: grid; gap: 10px; }
+.disclaimer p { color: var(--muted); font-size: .84rem; max-width: 85ch; }
+.disclaimer strong { color: var(--fg); }
+.foot-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 20px; margin-top: 22px; font-size: .8rem; color: var(--muted); }
+/* rent additions */
+.mode { margin-top: 16px; }
+.fee-list { margin: 0; display: grid; gap: 0; }
+.fee-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 9px; border-bottom: 1px solid var(--line); font-size: .92rem; }
+.fee-row:last-of-type { border-bottom: 0; }
+.fee-row .lbl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.fee-row .val { font-family: var(--font-num); font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
+.pct { width: 62px; min-height: 34px; padding: 4px 8px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--line); font-family: var(--font-num); text-align: right; }
+.pct:focus { border-color: var(--accent); outline: 0; }
+.fee-total { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; border-top: 1px solid var(--fg); padding-top: 12px; margin-top: 4px; }
+.fee-total b { font-family: var(--font-num); font-size: 1.6rem; font-weight: 500; color: var(--accent); overflow-wrap: anywhere; }
+.fee-sub { font-size: .8rem; color: var(--muted); margin-top: 6px; }
+.fit { font-size: .72rem; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+.fit-yes { background: var(--accent-soft); color: var(--accent); }
+.fit-no { background: var(--neutral-soft); color: var(--muted); }
+.fit-mid { background: var(--warn-soft); color: var(--warn); }
+.notice { border: 1px solid var(--line); background: var(--surface); border-radius: 14px; padding: 16px 18px; display: grid; gap: 6px; }
+.notice strong { font-family: var(--font-display); font-size: 1.05rem; }
+.notice p { color: var(--muted); font-size: .9rem; }
+.card-rent dt { font-size: .76rem; color: var(--muted); }
+.card-rent dd { margin: 0; font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 1.35rem; overflow-wrap: anywhere; }
+.card-rent dd.big { color: var(--accent); font-size: 1.5rem; }
+.card-rent dl { margin: 0; display: grid; gap: 10px; }
+.range { font-size: .85rem; color: var(--muted); }
+.range b { font-family: var(--font-num); font-weight: 500; color: var(--fg); }
+.card-rent { min-width: 0; }
+.ins-stats { display: flex; flex-wrap: wrap; gap: 10px 32px; margin-bottom: 16px; }
+.up { color: var(--warn); } .down { color: var(--accent); }
+.meter { display: inline-block; width: 64px; height: 6px; border-radius: 3px; background: var(--line); vertical-align: middle; margin-right: 8px; overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--accent); }
+
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; }
+[hidden] { display: none !important; }
+details.latest { margin-top: 16px; }
+details.latest summary { cursor: pointer; font-weight: 600; padding-block: 8px; }
+.hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.legal-link { text-decoration: underline; text-underline-offset: 3px; }
+</style>
+<script src="/config.js"></script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+</head>
+<body>
+
+
+<div class="wrap">
+  <header class="nav">
+    <a class="brand" href="#top">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d="M2 8 8 3l6 5M4 7v6h8V7" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      Lagos Rent Index
+    </a>
+    <nav class="nav-links" aria-label="Main">
+      <a class="hide-sm" href="#compare">Compare</a>
+      <a class="hide-sm" href="#rules">Rules</a>
+      <a class="hide-sm" href="#how">How it works</a>
+      <a class="btn btn-sm" href="#submit">Submit a rent</a>
+    </nav>
+  </header>
+
+  <div class="hero" id="top">
+    <p class="eyebrow">Lagos &middot; yearly rent</p>
+    <h1 style="margin-top:12px">Know what a place <em>actually costs.</em></h1>
+    <p class="lede">Rent in Lagos is paid a year at a time, with agency, legal and caution fees on top. Set a budget, see the cash you need on day one, and see which areas fit.</p>
+    <div class="stats" id="stats"></div>
+  </div>
+
+  <div class="marquee" aria-hidden="true"><div class="track" id="track"></div></div>
+
+  <section id="compare">
+    <div class="sec-head">
+      <h2>Set a budget. See where it lands.</h2>
+      <p>Every price below is a published estimate with its source and date. None of them is a live listing, so treat them as a starting point for your search.</p>
+    </div>
+
+    <div class="panel">
+      <div>
+        <label class="field-label" for="amount" id="amount-label">Yearly rent budget</label>
+        <div class="amount-row"><span class="cur" aria-hidden="true">&#8358;</span><input id="amount" inputmode="numeric" autocomplete="off" value="300,000"></div>
+        <div class="slider-wrap">
+          <input type="range" id="slider" min="0" max="1000" step="1" value="0" aria-label="Budget slider">
+          <div class="scale"><span>&#8358;200k</span><span>&#8358;30m</span></div>
+        </div>
+        <div class="chips quick" id="quick" role="group" aria-label="Quick amounts"></div>
+        <div class="mode">
+          <span class="field-label" id="mode-label">This budget is</span>
+          <div class="chips" id="mode" role="group" aria-labelledby="mode-label"></div>
+        </div>
+      </div>
+      <div>
+        <span class="field-label">Cash needed to move in</span>
+        <div class="fee-list" id="fees"></div>
+        <div class="chips" id="presets" role="group" aria-label="Fee presets" style="margin-top:12px"></div>
+        <p class="hint">Fee rates are editable. Service charge, power and water deposits, and moving costs are not included.</p>
+      </div>
+    </div>
+
+    <div class="filters">
+      <div class="grow"><label class="field-label" for="q">Search areas</label><input class="input" id="q" type="search" placeholder="Ikorodu, Lekki, Yaba" autocomplete="off"></div>
+      <div><label class="field-label" for="sort">Sort by</label>
+        <select class="input" id="sort"><option value="asc">Lowest rent first</option><option value="desc">Highest rent first</option><option value="name">Area A to Z</option></select></div>
+    </div>
+    <div class="chips" id="type-chips" role="group" aria-label="Flat type"></div>
+
+    <div id="results"></div>
+  </section>
+
+  <section id="rules">
+    <div class="sec-head">
+      <h2>Rules that change what you pay</h2>
+      <p>Lagos is changing its tenancy rules. Until the new law is signed, the 2011 law still applies.</p>
+    </div>
+    <div class="cols">
+      <div class="col">
+        <h3>In force today</h3>
+        <p>The Lagos Tenancy Law of 2011 limits agreement (legal) fees to 10%. The reports we read cite no cap on agency fees or caution deposits, so many agents still ask for 10% or more.</p>
+        <p>Source: Nairametrics, 15 May 2025.</p>
+      </div>
+      <div class="col">
+        <h3>Passed, not yet signed</h3>
+        <p>The Lagos Assembly passed the Tenancy Bill on 4 December 2026. Governor Sanwo-Olu is expected to sign it. Until he does, it is a bill, not law.</p>
+        <ul>
+          <li>Agency fees capped at 5% of one year's rent, paid only by whoever hired the agent.</li>
+          <li>New tenants cannot be asked for more than one year's rent in advance. Existing monthly tenants, no more than three months.</li>
+          <li>Caution deposits refunded, less damage that is documented.</li>
+          <li>Agents must be registered with LASRERA. Fines go up to &#8358;1 million.</li>
+        </ul>
+        <p>Sources: Vanguard and Legit.ng, 6 December 2026.</p>
+      </div>
+      <div class="col">
+        <h3>Check your agent</h3>
+        <p>Ask for the agent's LASRERA registration before you pay anything, and pay agency fees only to the person you dealt with. In March 2026 Lagos sealed an uncertified agency office in Ikorodu.</p>
+        <p>Source: Nairametrics, March 2026.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="insights">
+    <div class="sec-head">
+      <h2>What people are reporting</h2>
+      <p>This section fills in as visitors submit rents. A median shows once an area and flat type has 3 reports, and it is compared with the published estimate. Every report is checked before it appears, but none is a verified listing, so read them as a signal, not a quote.</p>
+    </div>
+    <div id="insights-box"></div>
+    <details class="latest" id="latest"><summary>Latest individual reports</summary><div id="latest-box"></div></details>
+  </section>
+
+  <section id="submit">
+    <div class="sec-head">
+      <h2>Submit a rent</h2>
+      <p>Saw a flat, got a quote or pay rent already? Add the yearly figure and the date you saw it. Dated prices are what make this index useful.</p>
+    </div>
+    <form class="form" id="form" novalidate>
+      <div><label class="field-label" for="f-area">Area</label><select class="input" id="f-area" required></select></div>
+      <div><label class="field-label" for="f-place">Street or neighbourhood (optional)</label><input class="input" id="f-place" type="text" maxlength="60" placeholder="Odogunyan"></div>
+      <div><label class="field-label" for="f-type">Flat type</label>
+        <select class="input" id="f-type"><option value="self">Self-contain</option><option value="mini">Mini-flat (room and parlour)</option><option value="two">2-bedroom</option><option value="three">3-bedroom</option><option value="other">Something else</option></select></div>
+      <div><label class="field-label" for="f-rent">Yearly rent (&#8358;)</label><input class="input num" id="f-rent" type="text" inputmode="numeric" autocomplete="off" placeholder="650,000" required></div>
+      <div><label class="field-label" for="f-kind">Where it comes from</label>
+        <select class="input" id="f-kind"><option value="listing">A listing I saw</option><option value="agent">An agent's quote</option><option value="landlord">A landlord's quote</option><option value="paying">Rent I pay</option></select></div>
+      <div><label class="field-label" for="f-date">Date you saw it</label><input class="input num" id="f-date" type="date" required></div>
+      <div class="hp" aria-hidden="true"><label for="f-hp">Leave this empty</label><input id="f-hp" type="text" tabindex="-1" autocomplete="off"></div>
+      <div class="full"><div id="ts"></div><p class="hint">Do not put names, phone numbers or emails in the street field. Reports are checked before they show.</p></div>
+      <div class="full form-actions">
+        <button class="btn" type="submit" id="f-submit">Submit rent</button>
+        <span class="msg" id="f-msg" role="status"></span>
+      </div>
+    </form>
+  </section>
+
+  <section id="how">
+    <div class="sec-head">
+      <h2>How the numbers work</h2>
+      <p>Every figure shows where it came from and when. Nothing here is an offer from a landlord or agent.</p>
+    </div>
+    <div class="cols">
+      <div class="col">
+        <h3>The move-in formula</h3>
+        <div class="formula">Cash = rent &times; (1 + agency + legal + caution)</div>
+        <p>With the common 10% each, that is 130% of one year's rent. For &#8358;300,000 rent, &#8358;390,000. The caution deposit is meant to come back, so &#8358;30,000 of that is refundable and &#8358;360,000 is not.</p>
+        <p>If you enter total cash instead, the page works backwards to the rent it covers.</p>
+      </div>
+      <div class="col">
+        <h3>Where prices come from</h3>
+        <ul>
+          <li><span class="badge b-verified">Listing seen</span> a dated listing someone checked. None yet.</li>
+          <li><span class="badge b-estimate">Estimate</span> published averages and ranges, with the report and month shown on each row.</li>
+          <li><span class="badge b-unverified">Unverified</span> sent in by a visitor and not yet checked.</li>
+        </ul>
+        <p>Averages hide a lot. A 2-bedroom average is not the price of the flat you will find.</p>
+      </div>
+      <div class="col">
+        <h3>Why two Ikorodu 2-bedroom rows</h3>
+        <p>Edala's 2025 report puts the Ikorodu 2-bedroom average near &#8358;815,000. Nigeria Property Centre's August 2026 listing average is near &#8358;1.2 million. They measure different things in different months, so both are shown with their dates.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="foot-grid">
+      <div>
+        <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d="M2 8 8 3l6 5M4 7v6h8V7" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Lagos Rent Index</a>
+        <p class="muted" style="margin-top:12px;max-width:34ch;font-size:.9rem">An independent look at what rent costs across Lagos, with the fees that come on top and the date of every price.</p>
+      </div>
+      <div><h4>Product</h4><ul><li><a href="#compare">Compare areas</a></li><li><a href="#compare">Move-in cost</a></li><li><a href="#submit">Submit a rent</a></li></ul></div>
+      <div><h4>Resources</h4><ul><li><a href="#rules">Lagos tenancy rules</a></li><li><a href="#how">How the numbers work</a></li><li><a href="#insights">What people report</a></li></ul></div>
+      <div><h4>Legal</h4><ul><li><a href="#disclaimer">Disclaimer</a></li><li><a href="/privacy.html">Privacy</a></li><li><a href="/terms.html">Terms</a></li><li><a href="mailto:danielfakus@gmail.com">danielfakus@gmail.com</a></li></ul></div>
+    </div>
+    <div class="disclaimer" id="disclaimer">
+      <strong>Disclaimer</strong>
+      <p>Lagos Rent Index is an independent comparison tool. It is not an estate agent, a landlord or a listing service, and it is not affiliated with any agent, landlord or property portal named here.</p>
+      <p>Prices come from published market reports (tagged "Estimate", with the source and month shown) and from visitors (tagged "Unverified"). Averages and ranges do not describe any one property. Actual rents vary by street, condition, floor and landlord, and change without notice. Confirm every price with the landlord before you pay.</p>
+      <p>The tenancy information on this page summarises news reports and is not legal advice. The Tenancy Bill was still awaiting the governor's signature when this page was last updated. If you have a dispute or a contract to sign, speak to a lawyer or contact the relevant Lagos State authority.</p>
+    </div>
+    <div class="foot-bar">
+      <span>&copy; 2026 Lagos Rent Index. Prices last updated 22 Dec 2026. Not affiliated with any agent or landlord.</span>
+      <span>Seen a wrong or old price? <a href="#submit">Submit the correct one</a>.</span>
+    </div>
+  </footer>
+</div>
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- data ---------- */
+  var SRC = {
+    edala: 'Edala Lagos Residential Market Report 2025, via Nairametrics',
+    npc: 'Nigeria Property Centre averages, August 2026, via Legit.ng',
+    legit: 'Legit.ng Ikorodu rent guide, 5 Sep 2026'
+  };
+  var TYPES = { self: 'Self-contain', mini: 'Mini-flat', two: '2-bedroom' };
+  // [area, type, low, high, typical, source, ISO date, dateLabel, note]
+  var ROWS = [
+    ['Ikorodu','self',300000,400000,400000,'legit','2026-09-05','Sep 2026','Range from the guide. The typical figure is the average it quotes.'],
+    ['Ikorodu','mini',500000,800000,700000,'legit','2026-09-05','Sep 2026','Room-and-parlour mini-flat.'],
+    ['Ikorodu','two',700000,1500000,1200000,'npc','2026-08-31','Aug 2026','Listing average. Wider range seen: \u20A6350k to \u20A63m.'],
+    ['Ikorodu','two',null,null,815000,'edala','2026-01-25','Jan 2026','Report average for 2025. Lower than the August 2026 listing average.'],
+    ['Badagry','two',null,null,575000,'edala','2026-01-25','Jan 2026','Average only.'],
+    ['Epe','two',null,null,605000,'edala','2026-01-25','Jan 2026','Average only.'],
+    ['Ojo','two',null,null,967000,'edala','2026-01-25','Jan 2026','Average only.'],
+    ['Alimosho','two',null,null,1000000,'edala','2026-01-25','Jan 2026','Average only, rounded in the report.'],
+    ['Mushin','two',null,null,1100000,'edala','2026-01-25','Jan 2026','Average only, rounded in the report.'],
+    ['Oshodi','two',null,null,1100000,'edala','2026-01-25','Jan 2026','Average only, rounded in the report.'],
+    ['Agege','two',null,null,1200000,'edala','2026-01-25','Jan 2026','Average only, rounded in the report.'],
+    ['Ajegunle','two',null,null,1400000,'edala','2026-01-25','Jan 2026','Average only, rounded in the report.'],
+    ['Festac','two',null,null,1500000,'edala','2026-01-25','Jan 2026','Average only, rounded in the report.'],
+    ['Gbagada','two',null,null,2600000,'edala','2026-01-03','Jan 2026','Average only.'],
+    ['Yaba','two',null,null,3000000,'edala','2026-01-03','Jan 2026','Average only.'],
+    ['Ajah','two',null,null,3200000,'edala','2026-01-03','Jan 2026','Average only.'],
+    ['Lekki Phase II','two',null,null,5100000,'edala','2026-01-03','Jan 2026','Average only.'],
+    ['Ikeja','two',null,null,5200000,'edala','2026-01-03','Jan 2026','Average only.'],
+    ['Lekki Phase I','two',null,null,8500000,'edala','2026-01-03','Jan 2026','Average only.'],
+    ['Victoria Island','two',null,null,12500000,'edala','2026-01-03','Jan 2026','Average only.'],
+    ['Ikoyi','two',null,null,15000000,'edala','2026-01-03','Jan 2026','Average only.'],
+    ['Banana Island','two',null,null,15500000,'edala','2026-01-03','Jan 2026','Average only.'],
+    ['Eko Atlantic','two',null,null,26600000,'edala','2026-01-03','Jan 2026','Average only.']
+  ].map(function (r, i) {
+    return { id: i, area: r[0], type: r[1], low: r[2], high: r[3], typical: r[4], src: r[5], iso: r[6], dlabel: r[7], note: r[8] };
+  });
+  var AREAS = []; ROWS.forEach(function (r) { if (AREAS.indexOf(r.area) < 0) AREAS.push(r.area); });
+
+  /* ---------- helpers ---------- */
+  var $ = function (id) { return document.getElementById(id); };
+  var fmt = function (n) { return '\u20A6' + Math.round(n).toLocaleString('en-US'); };
+  var clamp = function (n, a, b) { return Math.min(b, Math.max(a, n)); };
+  function short(n) { return n >= 1e6 ? '\u20A6' + (n / 1e6) + 'm' : '\u20A6' + (n / 1e3) + 'k'; }
+  function h(tag, props) {
+    var el = document.createElement(tag);
+    if (props) Object.keys(props).forEach(function (k) {
+      var v = props[k];
+      if (v === false || v == null) return;
+      if (k === 'class') el.className = v;
+      else if (k === 'text') el.textContent = v;
+      else if (k.indexOf('on') === 0) el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v === true ? '' : v);
+    });
+    for (var i = 2; i < arguments.length; i++) {
+      var kids = [].concat(arguments[i]);
+      kids.forEach(function (kid) { if (kid == null || kid === false) return; el.append(kid.nodeType ? kid : document.createTextNode(kid)); });
+    }
+    return el;
+  }
+
+  /* ---------- maths ---------- */
+  var MIN = 200000, MAX = 30000000;
+  function fromPos(p) {
+    var v = MIN * Math.pow(MAX / MIN, p / 1000), step = v < 1e6 ? 10000 : v < 5e6 ? 50000 : 100000;
+    return clamp(Math.round(v / step) * step, MIN, MAX);
+  }
+  function toPos(v) { return clamp(Math.round(1000 * Math.log(clamp(v, MIN, MAX) / MIN) / Math.log(MAX / MIN)), 0, 1000); }
+  function fees(rent, a, l, c) {
+    var agency = rent * a / 100, legal = rent * l / 100, caution = rent * c / 100;
+    return { rent: rent, agency: agency, legal: legal, caution: caution, total: rent + agency + legal + caution, kept: rent + agency + legal };
+  }
+  function rentFor(budget, mode, a, l, c) { return mode === 'all' ? budget / (1 + (a + l + c) / 100) : budget; }
+  function fit(row, rent) {
+    if (row.low != null && row.high != null) return rent >= row.high ? 'yes' : rent >= row.low ? 'mid' : 'no';
+    return rent >= row.typical ? 'yes' : 'no';
+  }
+
+  /* ---------- state ---------- */
+  var state = { budget: 300000, mode: 'rent', a: 10, l: 10, c: 10, type: 'all', q: '', sort: 'asc' };
+  function pct(n) { return clamp(isFinite(n) ? n : 0, 0, 100); }
+  function rentNow() { return rentFor(state.budget, state.mode, state.a, state.l, state.c); }
+
+  /* ---------- hero ---------- */
+  function renderStats() {
+    var items = [[String(AREAS.length), 'areas'], [String(ROWS.length), 'price points'], ['0', 'live listings checked yet'], ['Sep 2026', 'newest data']];
+    var box = $('stats');
+    items.forEach(function (s) { box.append(h('div', { class: 'stat' }, h('b', { text: s[0] }), h('span', { text: s[1] }))); });
+  }
+  function renderMarquee() {
+    var t = $('track');
+    [0, 1].forEach(function (k) { AREAS.forEach(function (a) { t.append(h('span', { class: 'pill' + (k ? ' dup' : ''), text: a })); }); });
+  }
+
+  /* ---------- budget controls ---------- */
+  var slider = $('slider'), amountInput = $('amount');
+  function paintBudget() {
+    var p = toPos(state.budget);
+    slider.value = p; slider.style.setProperty('--pct', (p / 10) + '%');
+    [].forEach.call($('quick').children, function (b) { b.setAttribute('aria-pressed', String(+b.getAttribute('data-v') === state.budget)); });
+    $('amount-label').textContent = state.mode === 'all' ? 'Total cash for move-in' : 'Yearly rent budget';
+    [].forEach.call($('mode').children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-m') === state.mode)); });
+  }
+  function setBudget(n, typing) {
+    state.budget = clamp(Math.round(n) || 0, 0, 1000000000);
+    if (!typing) amountInput.value = state.budget.toLocaleString('en-US');
+    paintBudget(); renderFees(); renderResults();
+  }
+  [300000, 500000, 1000000, 2000000, 5000000].forEach(function (v) {
+    $('quick').append(h('button', { type: 'button', class: 'chip', 'data-v': v, text: short(v), onclick: function () { setBudget(v); } }));
+  });
+  [['rent', 'Rent only'], ['all', 'Rent plus fees']].forEach(function (m) {
+    $('mode').append(h('button', { type: 'button', class: 'chip', 'data-m': m[0], text: m[1], onclick: function () { state.mode = m[0]; paintBudget(); renderFees(); renderResults(); } }));
+  });
+  slider.addEventListener('input', function () { setBudget(fromPos(+slider.value)); });
+  function commaInput(el, cb) {
+    el.addEventListener('input', function () {
+      var pos = el.selectionStart || 0, before = el.value.slice(0, pos).replace(/\D/g, '').length;
+      var digits = el.value.replace(/\D/g, '').slice(0, 12);
+      var out = digits ? Number(digits).toLocaleString('en-US') : '';
+      el.value = out;
+      var n = 0, i = 0;
+      if (before > 0) { for (i = 0; i < out.length; i++) { if (/\d/.test(out[i])) n++; if (n === before) { i++; break; } } }
+      try { el.setSelectionRange(i, i); } catch (e) {}
+      if (cb) cb(digits ? parseInt(digits, 10) : 0);
+    });
+  }
+  commaInput(amountInput, function (n) { setBudget(n, true); });
+  commaInput($('f-rent'));
+  amountInput.addEventListener('blur', function () { amountInput.value = state.budget.toLocaleString('en-US'); });
+
+  /* ---------- fee panel ---------- */
+  var PRESETS = [['Typical today: 10, 10, 10', 10, 10, 10], ['If the bill is signed: agency 5%', 5, 10, 10]];
+  function pctInput(key, label) {
+    return h('input', { class: 'pct', type: 'number', inputmode: 'decimal', min: '0', max: '100', step: '0.5', value: String(state[key]), 'aria-label': label,
+      oninput: function (e) { state[key] = pct(parseFloat(e.target.value)); updateFees(); renderResults(); } });
+  }
+  var feeRefs = {};
+  function buildFees() {
+    var box = $('fees');
+    function row(label, key, input) {
+      var val = h('span', { class: 'val' });
+      feeRefs[key] = val;
+      box.append(h('div', { class: 'fee-row' }, h('span', { class: 'lbl' }, label, input || null), val));
+    }
+    row('Rent for the year', 'rent');
+    row('Agency fee %', 'agency', pctInput('a', 'Agency fee percent'));
+    row('Legal fee %', 'legal', pctInput('l', 'Legal fee percent'));
+    row('Caution deposit % (refundable)', 'caution', pctInput('c', 'Caution deposit percent'));
+    feeRefs.total = h('b'); feeRefs.sub = h('p', { class: 'fee-sub' });
+    box.append(h('div', { class: 'fee-total' }, h('span', { text: 'Cash on day one' }), feeRefs.total));
+    box.append(feeRefs.sub);
+    PRESETS.forEach(function (p, i) {
+      $('presets').append(h('button', { type: 'button', class: 'chip', 'data-i': i, text: p[0], onclick: function () {
+        state.a = p[1]; state.l = p[2]; state.c = p[3];
+        var ins = box.querySelectorAll('.pct'); ins[0].value = p[1]; ins[1].value = p[2]; ins[2].value = p[3];
+        updateFees(); renderResults();
+      } }));
+    });
+  }
+  function updateFees() {
+    var f = fees(rentNow(), state.a, state.l, state.c);
+    feeRefs.rent.textContent = fmt(f.rent); feeRefs.agency.textContent = fmt(f.agency);
+    feeRefs.legal.textContent = fmt(f.legal); feeRefs.caution.textContent = fmt(f.caution);
+    feeRefs.total.textContent = fmt(f.total);
+    feeRefs.sub.textContent = fmt(f.kept) + ' of this is not refundable. ' + fmt(f.caution) + ' should come back if the flat is left undamaged.';
+    [].forEach.call($('presets').children, function (b) { var p = PRESETS[+b.getAttribute('data-i')]; b.setAttribute('aria-pressed', String(p[1] === state.a && p[2] === state.l && p[3] === state.c)); });
+  }
+  function renderFees() { updateFees(); }
+
+  /* ---------- results ---------- */
+  var FIT = { yes: ['fit-yes', 'Within budget'], mid: ['fit-mid', 'Possible'], no: ['fit-no', 'Above budget'] };
+  function chipsForType() {
+    var box = $('type-chips'); box.textContent = '';
+    [['all', 'All types'], ['self', 'Self-contain'], ['mini', 'Mini-flat'], ['two', '2-bedroom']].forEach(function (t) {
+      box.append(h('button', { type: 'button', class: 'chip', 'aria-pressed': String(state.type === t[0]), text: t[1], onclick: function () { state.type = t[0]; chipsForType(); renderResults(); } }));
+    });
+  }
+  function goSubmit(row) {
+    $('f-area').value = row.area; $('f-type').value = row.type;
+    $('submit').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setTimeout(function () { $('f-rent').focus({ preventScroll: true }); }, 350);
+  }
+  function card(row, rent) {
+    var f = fees(row.typical, state.a, state.l, state.c), k = fit(row, rent), ft = FIT[k];
+    var range = row.low != null ? h('p', { class: 'range' }, 'Range ', h('b', { text: fmt(row.low) + ' to ' + fmt(row.high) })) : h('p', { class: 'range', text: 'Average only, no range published' });
+    return h('article', { class: 'card' },
+      h('div', null, h('h3', { text: row.area }), h('p', { class: 'company', text: TYPES[row.type] }),
+        h('div', { class: 'badges' }, h('span', { class: 'badge b-estimate', text: 'Estimate \u00B7 ' + row.dlabel }), h('span', { class: 'fit ' + ft[0], text: ft[1] }))),
+      h('div', { class: 'card-rent' }, h('dl', null, h('div', null, h('dt', { text: 'Typical rent for the year' }), h('dd', { text: fmt(row.typical) })),
+        h('div', null, h('dt', { text: 'Per month, if split' }), h('dd', { text: fmt(row.typical / 12) }))), range),
+      h('div', { class: 'card-rent' }, h('dl', null, h('div', null, h('dt', { text: 'Cash on day one' }), h('dd', { class: 'big', text: fmt(f.total) })),
+        h('div', null, h('dt', { text: 'Not refundable' }), h('dd', { text: fmt(f.kept) })))),
+      h('div', { class: 'card-foot' },
+        h('span', { text: 'Source: ' + SRC[row.src] + '. Date: ' + row.dlabel + '.' }),
+        h('span', { text: row.note }),
+        h('button', { type: 'button', class: 'btn btn-ghost btn-sm', text: 'Submit a rent here', onclick: function () { goSubmit(row); } })));
+  }
+  function renderResults() {
+    var rent = rentNow(), q = state.q.trim().toLowerCase();
+    var list = ROWS.filter(function (r) { return (state.type === 'all' || r.type === state.type) && (!q || r.area.toLowerCase().indexOf(q) >= 0); });
+    list.sort(function (x, y) {
+      if (state.sort === 'name') return x.area.localeCompare(y.area) || x.typical - y.typical;
+      return state.sort === 'desc' ? y.typical - x.typical : x.typical - y.typical;
+    });
+    var within = list.filter(function (r) { return fit(r, rent) !== 'no'; }).length;
+    var out = $('results'); out.textContent = '';
+    out.append(h('div', { class: 'group-title' }, h('h3', { text: 'Rent of ' + fmt(rent) + ' a year' }), h('span', { text: within + ' of ' + list.length + ' price points fit' })));
+    if (list.length) out.append(h('div', { class: 'cards' }, list.map(function (r) { return card(r, rent); })));
+    else out.append(h('div', { class: 'empty', text: 'No areas match. Clear the search or pick another flat type.' }));
+  }
+  $('q').addEventListener('input', function (e) { state.q = e.target.value; renderResults(); });
+  $('sort').addEventListener('change', function (e) { state.sort = e.target.value; renderResults(); });
+
+  /* ---------- form ---------- */
+  function fillForm() {
+    var sel = $('f-area'); sel.append(h('option', { value: '', text: 'Choose an area' }));
+    AREAS.slice().sort().forEach(function (a) { sel.append(h('option', { value: a, text: a })); });
+    sel.append(h('option', { value: 'Other', text: 'Another area' }));
+    var d = new Date(), iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    $('f-date').value = iso; $('f-date').max = iso;
+  }
+  var msg = $('f-msg'), tsToken = '', tsId = null;
+  function say(t, c) { msg.textContent = t; msg.className = 'msg ' + (c || ''); }
+  var KIND = { listing: 'Listing seen', agent: 'Agent quote', landlord: 'Landlord quote', paying: 'Rent paid' };
+  var TYPE_ALL = { self: 'Self-contain', mini: 'Mini-flat', two: '2-bedroom', three: '3-bedroom', other: 'Other' };
+  function longDate(iso) { return iso ? new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : ''; }
+
+  function mountTurnstile() {
+    if (!window.turnstile || tsId !== null) return;
+    var key = (window.SITE && window.SITE.turnstileSiteKey) || '';
+    if (!key) { say('The spam check is not set up yet.', 'err'); return; }
+    tsId = window.turnstile.render('#ts', { sitekey: key,
+      callback: function (t) { tsToken = t; }, 'expired-callback': function () { tsToken = ''; }, 'error-callback': function () { tsToken = ''; } });
+  }
+  (function wait(n) { if (window.turnstile) mountTurnstile(); else if (n < 50) setTimeout(function () { wait(n + 1); }, 200); })(0);
+
+  $('form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var area = $('f-area').value, rent = parseInt($('f-rent').value.replace(/\D/g, ''), 10) || 0;
+    if (!area) { say('Choose the area first.', 'err'); return; }
+    if (!(rent >= 50000 && rent <= 100000000)) { say('Enter the yearly rent in naira, from \u20A650,000 up.', 'err'); return; }
+    if (!$('f-date').value) { say('Add the date you saw this price.', 'err'); return; }
+    if (!tsToken) { say('Complete the check above first.', 'err'); return; }
+    var btn = $('f-submit'); btn.disabled = true; say('Sending\u2026', '');
+    fetch('/api/submit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
+      area: area, place: $('f-place').value.trim(), type: $('f-type').value, kind: $('f-kind').value, rent: Math.round(rent),
+      seenOn: $('f-date').value, token: tsToken, website: $('f-hp').value }) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (res) {
+        if (res.ok) { say('Thanks. It will show here once it has been checked.', 'ok'); $('f-rent').value = ''; $('f-place').value = ''; }
+        else say(res.j && res.j.error ? res.j.error : 'Could not send that. Try again in a moment.', 'err');
+      })
+      .catch(function () { say('Could not send that. Check your connection and try again.', 'err'); })
+      .then(function () { btn.disabled = false; if (window.turnstile && tsId !== null) { window.turnstile.reset(tsId); tsToken = ''; } });
+  });
+
+  function median(a) { var b = a.slice().sort(function (x, y) { return x - y; }), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; }
+  function estimateFor(area, type) {
+    var m = ROWS.filter(function (r) { return r.area === area && r.type === type; });
+    m.sort(function (x, y) { return y.iso < x.iso ? -1 : 1; });
+    return m.length ? m[0] : null;
+  }
+  function renderInsights(d, errored) {
+    var box = $('insights-box'); box.textContent = '';
+    if (errored) { box.append(h('div', { class: 'empty', text: 'Reports could not be loaded. Refresh in a moment.' })); return; }
+    if (!d || !d.groups.length) { box.append(h('div', { class: 'empty', text: 'No reports yet. The first rent you submit starts this section.' })); return; }
+    var t = d.totals;
+    var stats = h('div', { class: 'ins-stats' },
+      h('div', { class: 'stat' }, h('b', { text: String(t.reports) }), h('span', { text: 'reports' })),
+      h('div', { class: 'stat' }, h('b', { text: String(t.areas) }), h('span', { text: 'areas covered' })),
+      h('div', { class: 'stat' }, h('b', { text: String(t.withMedian) }), h('span', { text: 'with a median' })),
+      h('div', { class: 'stat' }, h('b', { text: t.newest ? new Date(t.newest + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '\u2014' }), h('span', { text: 'newest report' })));
+    var mix = Object.keys(d.kinds).map(function (k) { return (KIND[k] || k) + ': ' + d.kinds[k]; }).join(' \u00B7 ');
+    var head = h('tr', null, ['Area', 'Type', 'Reports', 'Median', 'Range', 'Against estimate', 'Latest'].map(function (x) { return h('th', { text: x }); }));
+    var body = d.groups.map(function (g) {
+      var enough = g.n >= d.minN, est = estimateFor(g.area, g.type), vs = '\u2014';
+      if (enough && est) {
+        var p = Math.round((g.median - est.typical) / est.typical * 100);
+        vs = h('span', { class: p > 0 ? 'up' : p < 0 ? 'down' : '', text: (p > 0 ? '+' : '') + p + '% vs ' + est.dlabel });
+      } else if (enough) vs = 'No estimate to compare';
+      return h('tr', null,
+        h('td', { text: g.area }), h('td', { text: TYPE_ALL[g.type] || 'Other' }),
+        h('td', null, h('span', { class: 'meter', title: g.n + ' of ' + d.minN }, h('i', { style: 'width:' + Math.min(100, g.n / d.minN * 100) + '%' })), g.n + (enough ? '' : ' of ' + d.minN)),
+        h('td', { class: 'num', text: enough ? fmt(g.median) : 'Needs ' + d.minN }),
+        h('td', { class: 'num', text: enough ? fmt(g.min) + ' to ' + fmt(g.max) : '\u2014' }),
+        h('td', null, vs), h('td', { text: longDate(g.latest) }));
+    });
+    box.append(stats, h('p', { class: 'hint', style: 'margin:0 0 12px', text: 'Where reports come from: ' + mix }),
+      h('div', { class: 'table-wrap' }, h('table', null, h('thead', null, head), h('tbody', null, body))));
+  }
+  function renderLatest(list) {
+    var box = $('latest-box'); box.textContent = '';
+    if (!list || !list.length) { box.append(h('p', { class: 'hint', text: 'Nothing to show yet.' })); return; }
+    var head = h('tr', null, ['Area', 'Type', 'Yearly rent', 'Source', 'Seen'].map(function (x) { return h('th', { text: x }); }));
+    var body = list.map(function (x) {
+      return h('tr', null, h('td', { text: x.area + (x.place ? ', ' + x.place : '') }), h('td', { text: TYPE_ALL[x.type] || 'Other' }),
+        h('td', { class: 'num', text: fmt(x.rent) }), h('td', { text: KIND[x.kind] || '' }), h('td', { text: longDate(x.seenOn) }));
+    });
+    box.append(h('div', { class: 'table-wrap' }, h('table', null, h('thead', null, head), h('tbody', null, body))));
+  }
+  function initData() {
+    fetch('/api/reports').then(function (r) { if (!r.ok) throw 0; return r.json(); })
+      .then(function (d) { renderInsights(d); renderLatest(d.recent); })
+      .catch(function () { renderInsights(null, true); renderLatest([]); });
+  }
+
+  /* ---------- boot ---------- */
+  renderStats(); renderMarquee(); buildFees(); chipsForType(); fillForm();
+  paintBudget(); renderFees(); renderResults(); initData();
+})();
+</script>
+
+</body>
+</html>

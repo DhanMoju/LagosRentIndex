@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>Review reports | Lagos Rent Index</title>
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style>:root{color-scheme:light}body{margin:0;font:15px/1.5 system-ui,sans-serif;background:#fff;color:#14181A;padding:16px}main{max-width:900px;margin:0 auto}
+input,button{font:inherit;padding:8px 12px;border:1px solid #DCE1D6;border-radius:8px;background:#fff}button{cursor:pointer}.ok{background:#14703F;color:#fff;border-color:#14703F}.no{color:#8A1F1F}
+.row{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;border-bottom:1px solid #DCE1D6;padding:10px 0}.row small{color:#5A6358}.acts{display:flex;gap:8px}#st{color:#5A6358}</style></head>
+<body><main><h1>Pending reports</h1>
+<p><label>Admin token <input id="t" type="password" autocomplete="off"></label> <button id="go">Load</button> <span id="st"></span></p>
+<div id="list"></div></main>
+<script>
+(function(){
+  var $=function(i){return document.getElementById(i)};
+  var T={self:'Self-contain',mini:'Mini-flat',two:'2-bedroom',three:'3-bedroom',other:'Other'};
+  function api(path,opt){opt=opt||{};opt.headers=Object.assign({'authorization':'Bearer '+$('t').value,'content-type':'application/json'},opt.headers||{});return fetch(path,opt).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'Failed');return j;});});}
+  function load(){ $('st').textContent='Loading...'; api('/api/admin/pending').then(function(d){
+    $('st').textContent=d.pending.length+' pending'; var box=$('list'); box.textContent='';
+    d.pending.forEach(function(x){
+      var row=document.createElement('div'); row.className='row';
+      var info=document.createElement('div'); var b=document.createElement('b'); b.textContent=x.area+(x.place?', '+x.place:'')+' \u00B7 '+(T[x.type]||x.type)+' \u00B7 \u20A6'+x.rent.toLocaleString('en-US');
+      var sm=document.createElement('small'); sm.textContent=x.kind+', seen '+x.seen_on; info.append(b,document.createElement('br'),sm);
+      var acts=document.createElement('div'); acts.className='acts';
+      [['approve','Approve','ok'],['reject','Reject','no']].forEach(function(a){var bt=document.createElement('button');bt.textContent=a[1];bt.className=a[2];bt.onclick=function(){bt.disabled=true;api('/api/admin/review',{method:'POST',body:JSON.stringify({id:x.id,action:a[0]})}).then(function(){row.remove();}).catch(function(e){$('st').textContent=e.message;bt.disabled=false;});};acts.append(bt);});
+      row.append(info,acts); box.append(row);
+    });
+  }).catch(function(e){$('st').textContent=e.message;}); }
+  $('go').onclick=load;
+})();
+</script></body></html>
