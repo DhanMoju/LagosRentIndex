@@ -204,6 +204,19 @@ async function admin(req, env, path) {
     const { results } = await env.DB.prepare("SELECT id, area, place, type, kind, rent, seen_on, created_at, " + FEE_COLS + " FROM submissions WHERE status = 'pending' ORDER BY created_at ASC LIMIT 200").all();
     return json({ pending: results });
   }
+  if (path === '/api/admin/all' && req.method === 'GET') {
+    const u = new URL(req.url), st = u.searchParams.get('status') || 'approved';
+    const offset = Math.max(0, parseInt(u.searchParams.get('offset') || '0', 10) || 0);
+    const where = ['approved', 'pending', 'rejected'].includes(st) ? 'WHERE status = ?' : '';
+    const args = where ? [st] : [];
+    const total = await env.DB.prepare('SELECT COUNT(*) AS n FROM submissions ' + where).bind(...args).first();
+    const { results } = await env.DB.prepare('SELECT id, area, place, type, kind, rent, seen_on, status, created_at, ' + FEE_COLS + ' FROM submissions ' + where + ' ORDER BY created_at DESC LIMIT 50 OFFSET ?').bind(...args, offset).all();
+    const rows = results.map((r) => {
+      const t = TYPICAL[r.area + '|' + r.type];
+      return Object.assign({}, r, { odd: !t || r.rent < t[0] * 0.4 || r.rent > t[1] * 2.5 });
+    });
+    return json({ total: total ? total.n : 0, offset, rows });
+  }
   if (path === '/api/admin/suggestions' && req.method === 'GET') {
     const { results } = await env.DB.prepare("SELECT id, text, created_at FROM suggestions WHERE status = 'new' ORDER BY created_at ASC LIMIT 200").all();
     return json({ suggestions: results });
