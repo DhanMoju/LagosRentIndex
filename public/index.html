@@ -218,7 +218,20 @@ footer ul a:hover { color: var(--accent); }
 .card-rent dt { font-size: .76rem; color: var(--muted); }
 .card-rent dd { margin: 0; font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 1.35rem; overflow-wrap: anywhere; }
 .card-rent dd.big { color: var(--accent); font-size: 1.5rem; }
-.card-rent dl { margin: 0; display: grid; gap: 10px; }
+.card-rent dl { margin: 0; display: grid; gap: 10px; align-content: start; }
+.card-rent dd.hero { color: var(--accent); font-size: 2rem; font-weight: 600; line-height: 1.1; }
+.card-rent dd.small { font-size: 1.05rem; }
+.badge.b-blend { background: var(--accent-soft); color: var(--accent); }
+.rbar { grid-column: 1 / -1; display: grid; gap: 6px; }
+.rbar-track { position: relative; height: 8px; border-radius: 999px; background: var(--neutral-soft); }
+.rbar-fill { position: absolute; inset: 0; border-radius: 999px; background: var(--line); }
+.rbar-mark { position: absolute; top: -4px; width: 4px; height: 16px; border-radius: 2px; background: var(--fg); transform: translateX(-50%); }
+.rbar-mark.crowd { background: var(--accent); }
+.rbar-ends { display: flex; justify-content: space-between; gap: 12px; font-size: .76rem; color: var(--muted); font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.rbar-key { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .76rem; color: var(--muted); }
+.rbar-key i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--fg); margin-right: 5px; }
+.rbar-key i.crowd { background: var(--accent); }
+.blend-note { grid-column: 1 / -1; margin: 0; font-size: .82rem; color: var(--muted); }
 .range { font-size: .85rem; color: var(--muted); }
 .range b { font-family: var(--font-num); font-weight: 500; color: var(--fg); }
 .card-rent { min-width: 0; }
@@ -599,16 +612,46 @@ details.latest summary { cursor: pointer; font-weight: 600; padding-block: 8px; 
     $('submit').scrollIntoView({ behavior: 'smooth', block: 'start' });
     setTimeout(function () { $('f-rent').focus({ preventScroll: true }); }, 350);
   }
+  /* ---------- crowd blend ---------- */
+  var CROWD = {};
+  var BLEND_K = 10;
+  function blendOf(row) {
+    var est = estimateFor(row.area, row.type), g = CROWD[row.area + '|' + row.type];
+    if (!est || est.id !== row.id || !g || g.median == null) return null;
+    var w = g.n / (g.n + BLEND_K);
+    return { w: w, n: g.n, median: g.median, min: g.min, max: g.max, value: Math.round(((1 - w) * row.typical + w * g.median) / 1000) * 1000 };
+  }
+  function rbar(row, b) {
+    var lo = row.low, hi = row.high;
+    if (lo == null || hi == null) {
+      if (!b) return null;
+      lo = Math.min(row.typical, b.min); hi = Math.max(row.typical, b.max);
+    } else if (b) { lo = Math.min(lo, b.min); hi = Math.max(hi, b.max); }
+    if (!(hi > lo)) return null;
+    var pos = function (v) { return clamp((v - lo) / (hi - lo) * 100, 0, 100) + '%'; };
+    var track = h('div', { class: 'rbar-track' }, h('div', { class: 'rbar-fill' }),
+      h('div', { class: 'rbar-mark', style: 'left:' + pos(row.typical), title: 'Estimate ' + fmt(row.typical) }),
+      b ? h('div', { class: 'rbar-mark crowd', style: 'left:' + pos(b.median), title: 'People report ' + fmt(b.median) }) : null);
+    return h('div', { class: 'rbar' }, track,
+      h('div', { class: 'rbar-ends' }, h('span', { text: fmt(lo) }), h('span', { text: fmt(hi) })),
+      h('div', { class: 'rbar-key' }, h('span', null, h('i'), 'Estimate ' + short(row.typical)), b ? h('span', null, h('i', { class: 'crowd' }), 'People report ' + short(b.median)) : null));
+  }
   function card(row, rent) {
-    var f = fees(row.typical, state.a, state.l, state.c), k = fit(row, rent), ft = FIT[k];
-    var range = row.low != null ? h('p', { class: 'range' }, 'Range ', h('b', { text: fmt(row.low) + ' to ' + fmt(row.high) })) : h('p', { class: 'range', text: 'Average only, no range published' });
+    var b = blendOf(row), shown = b ? b.value : row.typical;
+    var f = fees(shown, state.a, state.l, state.c), k = fit({ low: row.low, high: row.high, typical: shown }, rent), ft = FIT[k];
+    var trust = b
+      ? h('span', { class: 'badge b-blend', text: (b.w >= 0.5 ? 'Mostly community reports \u00B7 ' + b.n : 'Estimate + ' + b.n + ' reports') })
+      : h('span', { class: 'badge b-estimate', text: 'Estimate \u00B7 ' + row.dlabel });
+    var bar = rbar(row, b);
     return h('article', { class: 'card' },
       h('div', null, h('h3', { text: row.area }), h('p', { class: 'company', text: TYPES[row.type] }),
-        h('div', { class: 'badges' }, h('span', { class: 'badge b-estimate', text: 'Estimate \u00B7 ' + row.dlabel }), h('span', { class: 'fit ' + ft[0], text: ft[1] }))),
-      h('div', { class: 'card-rent' }, h('dl', null, h('div', null, h('dt', { text: 'Typical rent for the year' }), h('dd', { text: fmt(row.typical) })),
-        h('div', null, h('dt', { text: 'Per month, if split' }), h('dd', { text: fmt(row.typical / 12) }))), range),
-      h('div', { class: 'card-rent' }, h('dl', null, h('div', null, h('dt', { text: 'Cash on day one' }), h('dd', { class: 'big', text: fmt(f.total) })),
-        h('div', null, h('dt', { text: 'Not refundable' }), h('dd', { text: fmt(f.kept) })))),
+        h('div', { class: 'badges' }, trust, h('span', { class: 'fit ' + ft[0], text: ft[1] }))),
+      h('div', { class: 'card-rent' }, h('dl', null, h('div', null, h('dt', { text: 'Cash on day one' }), h('dd', { class: 'hero', text: fmt(f.total) })),
+        h('div', null, h('dt', { text: 'Not refundable' }), h('dd', { class: 'small', text: fmt(f.kept) })))),
+      h('div', { class: 'card-rent' }, h('dl', null, h('div', null, h('dt', { text: 'Typical rent for the year' }), h('dd', { class: 'small', text: fmt(shown) })),
+        h('div', null, h('dt', { text: 'Per month, if split' }), h('dd', { class: 'small', text: fmt(shown / 12) })))),
+      bar,
+      b ? h('p', { class: 'blend-note', text: 'Blended from the ' + row.dlabel + ' estimate (' + fmt(row.typical) + ') and ' + b.n + ' approved reports (median ' + fmt(b.median) + '). The more reports, the more weight they get.' }) : null,
       h('div', { class: 'card-foot' },
         h('span', { text: 'Source: ' + SRC[row.src] + '. Date: ' + row.dlabel + '.' }),
         h('span', { text: row.note }),
@@ -621,7 +664,7 @@ details.latest summary { cursor: pointer; font-weight: 600; padding-block: 8px; 
       if (state.sort === 'name') return x.area.localeCompare(y.area) || x.typical - y.typical;
       return state.sort === 'desc' ? y.typical - x.typical : x.typical - y.typical;
     });
-    var within = list.filter(function (r) { return fit(r, rent) !== 'no'; }).length;
+    var within = list.filter(function (r) { var b = blendOf(r); return fit({ low: r.low, high: r.high, typical: b ? b.value : r.typical }, rent) !== 'no'; }).length;
     var out = $('results'); out.textContent = '';
     out.append(h('div', { class: 'group-title' }, h('h3', { text: 'Rent of ' + fmt(rent) + ' a year' }), h('span', { text: within + ' of ' + list.length + ' price points fit' })));
     if (list.length) out.append(h('div', { class: 'cards' }, list.map(function (r) { return card(r, rent); })));
@@ -719,7 +762,7 @@ details.latest summary { cursor: pointer; font-weight: 600; padding-block: 8px; 
   }
   function initData() {
     fetch('/api/reports').then(function (r) { if (!r.ok) throw 0; return r.json(); })
-      .then(function (d) { renderInsights(d); renderLatest(d.recent); })
+      .then(function (d) { CROWD = {}; d.groups.forEach(function (g) { if (g.n >= d.minN && g.median != null) CROWD[g.area + '|' + g.type] = g; }); renderResults(); renderInsights(d); renderLatest(d.recent); })
       .catch(function () { renderInsights(null, true); renderLatest([]); });
   }
 

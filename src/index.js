@@ -102,7 +102,9 @@ async function reports(env) {
   const { results } = await env.DB.prepare("SELECT id, area, place, type, kind, rent, seen_on FROM submissions WHERE status = 'approved' ORDER BY created_at DESC LIMIT 2000").all();
   const groups = {}, kinds = {}, areas = {};
   let newest = '';
+  const cutoff = new Date(Date.now() - 180 * 864e5).toISOString().slice(0, 10);
   for (const r of results) {
+    if (r.seen_on < cutoff) continue;
     const k = r.area + '|' + r.type; (groups[k] = groups[k] || []).push(r);
     kinds[r.kind] = (kinds[r.kind] || 0) + 1; areas[r.area] = 1;
     if (r.seen_on > newest) newest = r.seen_on;
@@ -116,7 +118,7 @@ async function reports(env) {
     };
   }).sort((a, b) => b.n - a.n);
   return json({
-    totals: { reports: results.length, areas: Object.keys(areas).length, withMedian: out.filter((g) => g.n >= MIN_N).length, newest },
+    totals: { reports: Object.values(groups).reduce((a, g) => a + g.length, 0), areas: Object.keys(areas).length, withMedian: out.filter((g) => g.n >= MIN_N).length, newest },
     kinds, groups: out, minN: MIN_N,
     recent: results.slice(0, 20).map((r) => ({ area: r.area, place: r.place, type: r.type, kind: r.kind, rent: r.rent, seenOn: r.seen_on }))
   }, 200, { 'cache-control': 'public, max-age=60' });
