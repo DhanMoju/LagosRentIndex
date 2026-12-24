@@ -9,7 +9,8 @@ input,button{font:inherit;padding:8px 12px;border:1px solid #DCE1D6;border-radiu
 .row{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;border-bottom:1px solid #DCE1D6;padding:10px 0}.row small{color:#5A6358}.acts{display:flex;gap:8px}#st{color:#5A6358}</style></head>
 <body><main><h1>Pending reports</h1>
 <p><label>Admin token <input id="t" type="password" autocomplete="off"></label> <button id="go">Load</button> <span id="st"></span></p>
-<div id="list"></div></main>
+<div id="list"></div>
+<h1 style="margin-top:32px">Suggestions</h1><div id="sug"></div></main>
 <script>
 (function(){
   var $=function(i){return document.getElementById(i)};
@@ -20,12 +21,18 @@ input,button{font:inherit;padding:8px 12px;border:1px solid #DCE1D6;border-radiu
     d.pending.forEach(function(x){
       var row=document.createElement('div'); row.className='row';
       var info=document.createElement('div'); var b=document.createElement('b'); b.textContent=x.area+(x.place?', '+x.place:'')+' \u00B7 '+(T[x.type]||x.type)+' \u00B7 \u20A6'+x.rent.toLocaleString('en-US');
-      var sm=document.createElement('small'); sm.textContent=x.kind+', seen '+x.seen_on; info.append(b,document.createElement('br'),sm);
+      var sm=document.createElement('small'); sm.textContent=x.kind+', seen '+x.seen_on+(x.agency_fee!=null?', agency \u20A6'+x.agency_fee.toLocaleString('en-US'):'')+(x.legal_fee!=null?', legal \u20A6'+x.legal_fee.toLocaleString('en-US'):'')+(x.caution_fee!=null?', caution \u20A6'+x.caution_fee.toLocaleString('en-US'):''); info.append(b,document.createElement('br'),sm);
       var acts=document.createElement('div'); acts.className='acts';
       [['approve','Approve','ok'],['reject','Reject','no']].forEach(function(a){var bt=document.createElement('button');bt.textContent=a[1];bt.className=a[2];bt.onclick=function(){bt.disabled=true;api('/api/admin/review',{method:'POST',body:JSON.stringify({id:x.id,action:a[0]})}).then(function(){row.remove();}).catch(function(e){$('st').textContent=e.message;bt.disabled=false;});};acts.append(bt);});
       row.append(info,acts); box.append(row);
     });
   }).catch(function(e){$('st').textContent=e.message;}); }
-  $('go').onclick=load;
+  function loadSug(){ api('/api/admin/suggestions').then(function(d){
+    var box=$('sug'); box.textContent=''; if(!d.suggestions.length){box.textContent='No new suggestions.';return;}
+    d.suggestions.forEach(function(x){var row=document.createElement('div');row.className='row';var info=document.createElement('div');var p=document.createElement('div');p.textContent=x.text;var sm=document.createElement('small');sm.textContent=new Date(x.created_at).toLocaleString();info.append(p,sm);
+      var bt=document.createElement('button');bt.textContent='Done';bt.className='ok';bt.onclick=function(){bt.disabled=true;api('/api/admin/suggestion-done',{method:'POST',body:JSON.stringify({id:x.id})}).then(function(){row.remove();}).catch(function(e){$('st').textContent=e.message;bt.disabled=false;});};
+      row.append(info,bt);box.append(row);});
+  }).catch(function(){}); }
+  $('go').onclick=function(){load();loadSug();};
 })();
 </script></body></html>

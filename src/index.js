@@ -1,4 +1,5 @@
-// Lagos Rent Index API. Routes: POST /api/submit, GET /api/reports, GET /api/admin/pending, POST /api/admin/review.
+// Lagos Rent Index API. Routes: POST /api/submit, POST /api/suggest, GET /api/reports, GET /api/reports/list,
+// GET /api/admin/pending, POST /api/admin/review, GET /api/admin/suggestions, POST /api/admin/suggestion-done.
 // Everything else is served from ./public by the assets binding.
 
 const AREAS = ['Ikorodu','Badagry','Epe','Ojo','Alimosho','Mushin','Oshodi','Agege','Ajegunle','Festac','Gbagada','Yaba','Ajah',
@@ -44,9 +45,23 @@ function safeEqual(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
   let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0;
 }
+// Adds the newer columns and tables the first time the Worker runs, so no terminal step is needed.
+let schemaReady = null;
+function ensureSchema(env) {
+  if (!schemaReady) schemaReady = (async () => {
+    const cols = await env.DB.prepare("SELECT name FROM pragma_table_info('submissions')").all();
+    const have = new Set((cols.results || []).map((c) => c.name));
+    for (const c of ['agency_fee', 'legal_fee', 'caution_fee']) {
+      if (!have.has(c)) { try { await env.DB.exec('ALTER TABLE submissions ADD COLUMN ' + c + ' INTEGER'); } catch (e) { if (!/duplicate column/i.test(String(e))) throw e; } }
+    }
+    await env.DB.exec("CREATE TABLE IF NOT EXISTS suggestions (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'new', ip_hash TEXT, created_at INTEGER NOT NULL)");
+  })().catch((e) => { schemaReady = null; throw e; });
+  return schemaReady;
+}
 function isoToday() { return new Date().toISOString().slice(0, 10); }
 
 async function submit(req, env) {
+  await ensureSchema(env);
   const url = new URL(req.url);
   const origin = req.headers.get('origin');
   if (origin && new URL(origin).host !== url.host) return fail(403, 'Not allowed from this site.');
@@ -69,6 +84,14 @@ async function submit(req, env) {
   if (seenOn > isoToday()) return fail(400, 'The date cannot be in the future.');
   if (Date.parse(isoToday()) - Date.parse(seenOn) > 400 * DAY) return fail(400, 'That date is too old. Use a price from the last 13 months.');
   if (/\d{7,}/.test(place.replace(/[\s,.-]/g, '')) || /@/.test(place)) return fail(400, 'Leave phone numbers and emails out of the street field.');
+  const fees = {};
+  for (const [key, label] of [['agencyFee', 'agency fee'], ['legalFee', 'legal fee'], ['cautionFee', 'caution deposit']]) {
+    const v = b[key];
+    if (v === undefined || v === null || v === '') { fees[key] = null; continue; }
+    const n = Math.round(Number(v));
+    if (!Number.isFinite(n) || n < 0 || n > rent * 0.3) return fail(400, 'The ' + label + ' looks too high or is not a number. Leave it empty if you are not sure.');
+    fees[key] = n;
+  }
 
   // Turnstile
   const token = String(b.token || '');
@@ -93,18 +116,53 @@ async function submit(req, env) {
   const dup = await env.DB.prepare('SELECT 1 FROM submissions WHERE ip_hash = ? AND area = ? AND type = ? AND rent = ? AND created_at > ?').bind(ipHash, area, type, rent, now - DAY).first();
   if (dup) return json({ ok: true });
 
-  await env.DB.prepare('INSERT INTO submissions (area, place, type, kind, rent, seen_on, status, ip_hash, created_at) VALUES (?,?,?,?,?,?,?,?,?)')
-    .bind(area, place, type, kind, rent, seenOn, looksNormal(area, type, rent, place, env) ? 'approved' : 'pending', ipHash, now).run();
+  await env.DB.prepare('INSERT INTO submissions (area, place, type, kind, rent, seen_on, status, ip_hash, created_at, agency_fee, legal_fee, caution_fee) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+    .bind(area, place, type, kind, rent, seenOn, looksNormal(area, type, rent, place, env) ? 'approved' : 'pending', ipHash, now, fees.agencyFee, fees.legalFee, fees.cautionFee).run();
   return json({ ok: true });
 }
 
+async function suggest(req, env) {
+  await ensureSchema(env);
+  const url = new URL(req.url), origin = req.headers.get('origin');
+  if (origin && new URL(origin).host !== url.host) return fail(403, 'Not allowed from this site.');
+  if (!(req.headers.get('content-type') || '').includes('application/json')) return fail(415, 'Send JSON.');
+  const raw = await req.text();
+  if (raw.length > 4096) return fail(413, 'That is too long.');
+  let b; try { b = JSON.parse(raw); } catch (e) { return fail(400, 'That did not look right.'); }
+  if (!b || typeof b !== 'object') return fail(400, 'That did not look right.');
+  if (b.website) return json({ ok: true });
+  const text = String(b.text || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, 600);
+  if (text.length < 10) return fail(400, 'Write a little more so we can act on it (at least 10 characters).');
+  const ip = req.headers.get('cf-connecting-ip') || '', now = Date.now();
+  const ipHash = await sha256((env.IP_SALT || '') + '|s|' + ip);
+  await env.DB.prepare('UPDATE suggestions SET ip_hash = NULL WHERE ip_hash IS NOT NULL AND created_at < ?').bind(now - 30 * DAY).run();
+  const c = await env.DB.prepare('SELECT COUNT(*) AS n FROM suggestions WHERE ip_hash = ? AND created_at > ?').bind(ipHash, now - DAY).first();
+  if (c && c.n >= 3) return fail(429, 'That is the daily limit. Come back tomorrow.');
+  await env.DB.prepare('INSERT INTO suggestions (text, status, ip_hash, created_at) VALUES (?,?,?,?)').bind(text, 'new', ipHash, now).run();
+  return json({ ok: true });
+}
+
+const FEE_COLS = 'agency_fee, legal_fee, caution_fee';
+function feeStats(rows) {
+  const out = {};
+  for (const [key, col] of [['agency', 'agency_fee'], ['legal', 'legal_fee'], ['caution', 'caution_fee']]) {
+    const pcts = rows.filter((r) => r[col] != null && r.rent > 0).map((r) => r[col] / r.rent * 100);
+    out[key] = { n: pcts.length, pct: pcts.length >= MIN_N ? Math.round(median(pcts) * 10) / 10 : null };
+  }
+  return out;
+}
+const pubRow = (r) => ({ area: r.area, place: r.place, type: r.type, kind: r.kind, rent: r.rent, seenOn: r.seen_on, agencyFee: r.agency_fee, legalFee: r.legal_fee, cautionFee: r.caution_fee });
+
 async function reports(env) {
-  const { results } = await env.DB.prepare("SELECT id, area, place, type, kind, rent, seen_on FROM submissions WHERE status = 'approved' ORDER BY created_at DESC LIMIT 2000").all();
+  await ensureSchema(env);
+  const { results } = await env.DB.prepare("SELECT id, area, place, type, kind, rent, seen_on, " + FEE_COLS + " FROM submissions WHERE status = 'approved' ORDER BY created_at DESC LIMIT 2000").all();
   const groups = {}, kinds = {}, areas = {};
   let newest = '';
   const cutoff = new Date(Date.now() - 180 * 864e5).toISOString().slice(0, 10);
+  const recentRows = [];
   for (const r of results) {
     if (r.seen_on < cutoff) continue;
+    recentRows.push(r);
     const k = r.area + '|' + r.type; (groups[k] = groups[k] || []).push(r);
     kinds[r.kind] = (kinds[r.kind] || 0) + 1; areas[r.area] = 1;
     if (r.seen_on > newest) newest = r.seen_on;
@@ -118,18 +176,44 @@ async function reports(env) {
     };
   }).sort((a, b) => b.n - a.n);
   return json({
-    totals: { reports: Object.values(groups).reduce((a, g) => a + g.length, 0), areas: Object.keys(areas).length, withMedian: out.filter((g) => g.n >= MIN_N).length, newest },
-    kinds, groups: out, minN: MIN_N,
-    recent: results.slice(0, 20).map((r) => ({ area: r.area, place: r.place, type: r.type, kind: r.kind, rent: r.rent, seenOn: r.seen_on }))
+    totals: { reports: recentRows.length, allTime: results.length, areas: Object.keys(areas).length, withMedian: out.filter((g) => g.n >= MIN_N).length, newest },
+    kinds, groups: out, minN: MIN_N, fees: feeStats(recentRows),
+    recent: results.slice(0, 5).map(pubRow)
   }, 200, { 'cache-control': 'public, max-age=60' });
 }
 
+// All approved reports, newest first, with optional filters and paging.
+async function reportList(env, url) {
+  await ensureSchema(env);
+  const area = url.searchParams.get('area') || '', type = url.searchParams.get('type') || '';
+  const offset = Math.max(0, parseInt(url.searchParams.get('offset') || '0', 10) || 0);
+  const where = ["status = 'approved'"], args = [];
+  if (area && AREAS.includes(area)) { where.push('area = ?'); args.push(area); }
+  if (type && TYPES.includes(type)) { where.push('type = ?'); args.push(type); }
+  const w = where.join(' AND ');
+  const total = await env.DB.prepare('SELECT COUNT(*) AS n FROM submissions WHERE ' + w).bind(...args).first();
+  const { results } = await env.DB.prepare('SELECT area, place, type, kind, rent, seen_on, ' + FEE_COLS + ' FROM submissions WHERE ' + w + ' ORDER BY seen_on DESC, id DESC LIMIT 50 OFFSET ?').bind(...args, offset).all();
+  return json({ total: total ? total.n : 0, offset, rows: results.map(pubRow) }, 200, { 'cache-control': 'public, max-age=60' });
+}
+
 async function admin(req, env, path) {
+  await ensureSchema(env);
   const auth = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
   if (!env.ADMIN_TOKEN || !safeEqual(auth, env.ADMIN_TOKEN)) return fail(401, 'Not authorised.');
   if (path === '/api/admin/pending' && req.method === 'GET') {
-    const { results } = await env.DB.prepare("SELECT id, area, place, type, kind, rent, seen_on, created_at FROM submissions WHERE status = 'pending' ORDER BY created_at ASC LIMIT 200").all();
+    const { results } = await env.DB.prepare("SELECT id, area, place, type, kind, rent, seen_on, created_at, " + FEE_COLS + " FROM submissions WHERE status = 'pending' ORDER BY created_at ASC LIMIT 200").all();
     return json({ pending: results });
+  }
+  if (path === '/api/admin/suggestions' && req.method === 'GET') {
+    const { results } = await env.DB.prepare("SELECT id, text, created_at FROM suggestions WHERE status = 'new' ORDER BY created_at ASC LIMIT 200").all();
+    return json({ suggestions: results });
+  }
+  if (path === '/api/admin/suggestion-done' && req.method === 'POST') {
+    let b; try { b = await req.json(); } catch (e) { return fail(400, 'Bad request.'); }
+    const id = Number(b && b.id);
+    if (!Number.isInteger(id)) return fail(400, 'Bad request.');
+    await env.DB.prepare("UPDATE suggestions SET status = 'done' WHERE id = ?").bind(id).run();
+    return json({ ok: true });
   }
   if (path === '/api/admin/review' && req.method === 'POST') {
     let b; try { b = await req.json(); } catch (e) { return fail(400, 'Bad request.'); }
@@ -146,7 +230,9 @@ export default {
     const path = new URL(req.url).pathname;
     try {
       if (path === '/api/submit' && req.method === 'POST') return await submit(req, env);
+      if (path === '/api/suggest' && req.method === 'POST') return await suggest(req, env);
       if (path === '/api/reports' && req.method === 'GET') return await reports(env);
+      if (path === '/api/reports/list' && req.method === 'GET') return await reportList(env, new URL(req.url));
       if (path.startsWith('/api/admin/')) return await admin(req, env, path);
       if (path.startsWith('/api/')) return fail(404, 'Not found.');
     } catch (e) { return fail(500, 'Something went wrong on our side.'); }

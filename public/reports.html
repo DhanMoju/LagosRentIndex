@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>All reports | Lagos Rent Index</title>
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Instrument+Sans:wght@400;500;600&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/style.css">
+<script src="/shared.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <header class="nav">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d="M2 8 8 3l6 5M4 7v6h8V7" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Lagos Rent Index</a>
+    <nav class="nav-links" aria-label="Main"><a class="btn btn-sm" href="/#submit">Submit a rent</a></nav>
+  </header>
+  <div class="page-top"><a class="back" href="/">&larr; Back to all areas</a></div>
+  <section>
+    <div class="sec-head"><h2>All reports</h2><p>Every report visitors have submitted that passed the check, newest first. None is a verified listing, so read them as a signal, not a quote.</p></div>
+    <div class="cmp-pick">
+      <select class="input" id="r-area" aria-label="Filter by area"><option value="">All areas</option></select>
+      <select class="input" id="r-type" aria-label="Filter by flat type"><option value="">All flat types</option><option value="self">Self-contain</option><option value="mini">Mini-flat</option><option value="two">2-bedroom</option><option value="three">3-bedroom</option><option value="other">Something else</option></select>
+    </div>
+    <p class="hint" id="r-count" style="margin:0 0 10px"></p>
+    <ul class="rep-list" id="r-list"></ul>
+    <div class="cmp-actions"><button class="btn btn-ghost" type="button" id="r-more" hidden>Load more</button><span class="msg" id="r-msg" role="status"></span></div>
+  </section>
+</div>
+<script>
+(function () {
+  'use strict';
+  var L = window.LRI, $ = L.$, h = L.h, offset = 0, total = 0;
+  L.AREAS.slice().sort().concat(['Other']).forEach(function (a) { $('r-area').append(h('option', { value: a, text: a === 'Other' ? 'Another area' : a })); });
+  function load(reset) {
+    if (reset) { offset = 0; $('r-list').textContent = ''; }
+    $('r-msg').textContent = 'Loading\u2026'; $('r-more').hidden = true;
+    var p = new URLSearchParams({ offset: String(offset) });
+    if ($('r-area').value) p.set('area', $('r-area').value);
+    if ($('r-type').value) p.set('type', $('r-type').value);
+    fetch('/api/reports/list?' + p).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) {
+      total = d.total; d.rows.forEach(function (x) { $('r-list').append(L.reportRow(x)); });
+      offset += d.rows.length; $('r-msg').textContent = '';
+      $('r-count').textContent = total ? 'Showing ' + offset + ' of ' + total + ' reports' : 'No reports match yet.';
+      $('r-more').hidden = offset >= total;
+    }).catch(function () { $('r-msg').textContent = 'Could not load reports. Refresh in a moment.'; });
+  }
+  $('r-area').addEventListener('change', function () { load(true); });
+  $('r-type').addEventListener('change', function () { load(true); });
+  $('r-more').addEventListener('click', function () { load(false); });
+  load(true);
+})();
+</script>
+</body>
+</html>

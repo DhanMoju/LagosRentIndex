@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Compare areas | Lagos Rent Index</title>
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Instrument+Sans:wght@400;500;600&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/style.css">
+<script src="/shared.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <header class="nav">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d="M2 8 8 3l6 5M4 7v6h8V7" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Lagos Rent Index</a>
+    <nav class="nav-links" aria-label="Main"><a class="btn btn-sm" href="/#submit">Submit a rent</a></nav>
+  </header>
+  <div class="page-top"><a class="back" href="/">&larr; Back to all areas</a></div>
+  <section>
+    <div class="sec-head"><h2>Compare areas</h2><p>Pick two or three areas and flat types. Cash on day one uses the fee rates below, and numbers blend in community reports where there are enough.</p></div>
+    <div class="cmp-pick" id="pickers"></div>
+    <div class="chips" id="fee-presets" role="group" aria-label="Fee rates"></div>
+    <div class="verdict" id="verdict" hidden></div>
+    <div class="cmp-grid" id="grid"></div>
+    <div class="cmp-actions"><button class="btn btn-ghost btn-sm" type="button" id="copy">Copy link to share</button><span class="msg" id="copy-msg" role="status"></span></div>
+    <p class="hint">Estimates come from published reports and listings, each with its date. Service charge, power and water deposits and moving costs are not included. Confirm every price with the landlord.</p>
+  </section>
+</div>
+<script>
+(function () {
+  'use strict';
+  var L = window.LRI, $ = L.$, h = L.h, fmt = L.fmt, TYPES = L.TYPES, ROWS = L.ROWS;
+  var combos = []; ROWS.forEach(function (r) { var k = r.area + '~' + r.type; if (combos.indexOf(k) < 0) combos.push(k); });
+  combos.sort();
+  var RATES = [['Typical today: 10, 10, 10', 10, 10, 10], ['If the bill is signed: agency 5%', 5, 10, 10]];
+  var q = new URLSearchParams(location.search);
+  var picks = (q.get('p') || '').split(',').map(decodeURIComponent).filter(function (k) { return combos.indexOf(k) >= 0; }).slice(0, 3);
+  var rate = Math.min(RATES.length - 1, Math.max(0, parseInt(q.get('r') || '0', 10) || 0));
+  if (picks.length < 2) picks = ['Ikorodu~two', 'Oshodi~two'];
+
+  function label(k) { var p = k.split('~'); return p[0] + ' \u00B7 ' + TYPES[p[1]]; }
+  function buildPickers() {
+    var box = $('pickers'); box.textContent = '';
+    for (var i = 0; i < 3; i++) (function (i) {
+      var sel = h('select', { class: 'input', id: 'pk' + i, 'aria-label': 'Area ' + (i + 1) });
+      if (i === 2) sel.append(h('option', { value: '', text: 'No third area' }));
+      combos.forEach(function (k) { sel.append(h('option', { value: k, text: label(k), selected: picks[i] === k ? true : null })); });
+      sel.addEventListener('change', function () { picks = [0, 1, 2].map(function (j) { return $('pk' + j).value; }).filter(Boolean); sync(); });
+      box.append(sel);
+    })(i);
+  }
+  function buildRates() {
+    var box = $('fee-presets'); box.textContent = '';
+    RATES.forEach(function (p, i) { box.append(h('button', { type: 'button', class: 'chip', 'aria-pressed': String(i === rate), text: p[0], onclick: function () { rate = i; sync(); } })); });
+  }
+  function seg(cls, v, total) { return h('i', { class: cls, style: 'width:' + (v / total * 100) + '%' }); }
+  function col(k, best) {
+    var p = k.split('~'), row = L.estimateFor(p[0], p[1]), b = L.blendOf(row), shown = b ? b.value : row.typical;
+    var r = RATES[rate], f = L.fees(shown, r[1], r[2], r[3]);
+    var trust = b ? h('span', { class: 'badge b-blend', text: (b.w >= 0.5 ? 'Mostly community reports \u00B7 ' + b.n : 'Estimate + ' + b.n + ' reports') }) : h('span', { class: 'badge b-estimate', text: 'Estimate \u00B7 ' + row.dlabel });
+    return { total: f.total, el: h('article', { class: 'cmp-col' + (best ? ' best' : '') },
+      h('div', null, h('h3', { text: p[0] }), h('p', { class: 'company', text: TYPES[p[1]] }), h('div', { class: 'badges' }, trust, best ? h('span', { class: 'fit fit-yes', text: 'Lowest day-one cash' }) : null)),
+      h('dl', null, h('div', null, h('dt', { text: 'Cash on day one' }), h('dd', { class: 'bignum', text: fmt(f.total) })),
+        h('div', null, h('dt', { text: 'Not refundable' }), h('dd', { text: fmt(f.kept) })),
+        h('div', null, h('dt', { text: 'Typical rent for the year' }), h('dd', { text: fmt(shown) })),
+        h('div', null, h('dt', { text: 'Per month, if split' }), h('dd', { text: fmt(shown / 12) }))),
+      h('div', null, h('div', { class: 'stack', role: 'img', 'aria-label': 'Rent ' + fmt(f.rent) + ', agency ' + fmt(f.agency) + ', legal ' + fmt(f.legal) + ', caution ' + fmt(f.caution) },
+          seg('s-rent', f.rent, f.total), seg('s-agency', f.agency, f.total), seg('s-legal', f.legal, f.total), seg('s-caution', f.caution, f.total)),
+        h('div', { class: 'stack-key' }, h('span', null, h('i', { class: 's-rent', style: 'background:var(--fg)' }), 'Rent'), h('span', null, h('i', { style: 'background:var(--info)' }), 'Agency ' + fmt(f.agency)),
+          h('span', null, h('i', { style: 'background:var(--warn)' }), 'Legal ' + fmt(f.legal)), h('span', null, h('i', { style: 'background:var(--accent)' }), 'Caution ' + fmt(f.caution) + ' (refundable)'))),
+      L.rbar(row, b),
+      h('p', { class: 'hint', style: 'margin:0', text: 'Source: ' + L.SRC[row.src] + '. Date: ' + row.dlabel + '.' })) };
+  }
+  function render() {
+    var cols = picks.map(function (k) { return { k: k, c: col(k, false) }; });
+    var min = Math.min.apply(null, cols.map(function (x) { return x.c.total; }));
+    var out = $('grid'); out.textContent = '';
+    cols.forEach(function (x) { out.append(col(x.k, x.c.total === min).el); });
+    var sorted = cols.slice().sort(function (a, b) { return a.c.total - b.c.total; }), lo = sorted[0], hi = sorted[sorted.length - 1], v = $('verdict');
+    if (hi.c.total > lo.c.total) { v.textContent = label(lo.k) + ' costs ' + fmt(hi.c.total - lo.c.total) + ' less than ' + label(hi.k) + ' on day one (' + Math.round((1 - lo.c.total / hi.c.total) * 100) + '% less).'; v.hidden = false; }
+    else v.hidden = true;
+  }
+  function sync() {
+    history.replaceState(null, '', '?p=' + picks.map(encodeURIComponent).join(',') + (rate ? '&r=' + rate : ''));
+    buildPickers(); buildRates(); render();
+  }
+  $('copy').addEventListener('click', function () {
+    var m = $('copy-msg');
+    try { navigator.clipboard.writeText(location.href).then(function () { m.textContent = 'Link copied.'; m.className = 'msg ok'; }, function () { m.textContent = 'Copy the address from your browser bar.'; m.className = 'msg'; }); }
+    catch (e) { m.textContent = 'Copy the address from your browser bar.'; m.className = 'msg'; }
+  });
+  sync();
+  L.loadCrowd().then(render).catch(function () {});
+})();
+</script>
+</body>
+</html>
