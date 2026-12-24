@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Lagos Rent Index</title>
+<meta name="description" content="Lagos Rent Index shows what rent really costs in Lagos: the yearly rent plus agency, legal and caution fees, the cash you need on day one, where each price came from and what renters say they paid.">
+<meta property="og:title" content="Lagos Rent Index">
+<meta property="og:description" content="Lagos Rent Index shows what rent really costs in Lagos: the yearly rent plus agency, legal and caution fees, the cash you need on day one, where each price came from and what renters say they paid.">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -25,7 +28,8 @@
       Lagos Rent Index
     </a>
     <nav class="nav-links" aria-label="Main">
-      <a class="hide-sm" href="#compare">Compare</a>
+      <a href="/compare.html">Compare</a>
+      <a class="hide-sm" href="#why">Why this exists</a>
       <a class="hide-sm" href="#rules">Rules</a>
       <a class="hide-sm" href="#how">How it works</a>
       <a class="btn btn-sm" href="#submit">Submit a rent</a>
@@ -33,18 +37,34 @@
   </header>
 
   <div class="hero" id="top">
-    <p class="eyebrow">Lagos &middot; yearly rent</p>
+    <p class="eyebrow">Lagos rent, with the fees</p>
     <h1 style="margin-top:12px">Know what a place <em>actually costs.</em></h1>
-    <p class="lede">Rent in Lagos is paid a year at a time, with agency, legal and caution fees on top. Set a budget, see the cash you need on day one, and see which areas fit.</p>
+    <p class="lede">The rent on the advert is not what you pay on move-in day. In Lagos you pay a full year upfront, plus agency, legal and caution fees. This site shows the real cash you need, where each price came from, and what other renters say they actually paid.</p>
+    <ol class="steps" aria-label="How to use this site">
+      <li><b>Set your budget</b><span>Enter the rent you can pay, or all the cash you have for move-in.</span></li>
+      <li><b>See what fits</b><span>Each area shows the cash needed on day one, and how much of it you will not get back.</span></li>
+      <li><b>Share what you paid</b><span>Every report makes the numbers better for the next person.</span></li>
+    </ol>
     <div class="stats" id="stats"></div>
   </div>
 
   <div class="marquee" aria-hidden="true"><div class="track" id="track"></div></div>
 
+  <section id="why">
+    <div class="sec-head">
+      <h2>Why this exists</h2>
+    </div>
+    <div class="cols">
+      <div class="col"><h3>The problem</h3><p>Rent adverts in Lagos show one number. The cash you need on move-in day is often 30% higher, and the prices are rarely dated, so you cannot tell if a figure is from last week or two years ago.</p></div>
+      <div class="col"><h3>What we do</h3><p>We put the full day-one cost next to every price, show how old each number is and where it came from, and mark how much of it you cannot get back.</p></div>
+      <div class="col"><h3>How it improves</h3><p>We start with published reports. As renters share what they saw and paid, their reports are blended in and the numbers move towards what people really pay. The more reports, the more they count.</p></div>
+    </div>
+  </section>
+
   <section id="compare">
     <div class="sec-head">
       <h2>Set a budget. See where it lands.</h2>
-      <p>Every price below is a published estimate with its source and date. None of them is a live listing, so treat them as a starting point for your search.</p>
+      <p>Enter what you can pay, either the rent alone or all your move-in cash. The page adds the fees and shows which areas fit. Prices start as published estimates and blend in community reports once an area has enough of them. None is a live listing, so use them to plan your search.</p>
     </div>
 
     <div class="panel">
@@ -76,6 +96,7 @@
         <select class="input" id="sort"><option value="asc">Lowest rent first</option><option value="desc">Highest rent first</option><option value="name">Area A to Z</option></select></div>
     </div>
     <div class="chips" id="type-chips" role="group" aria-label="Flat type"></div>
+    <p class="hint cmp-hint">Tick <b>Compare</b> on up to three cards to see them side by side, or <a href="/compare.html">open the compare page</a>.</p>
 
     <div id="results"></div>
   </section>
@@ -112,8 +133,8 @@
 
   <section id="insights">
     <div class="sec-head">
-      <h2>What people are reporting</h2>
-      <p>This section fills in as visitors submit rents. A median shows once an area and flat type has 3 reports, and it is compared with the published estimate. Every report is checked before it appears, but none is a verified listing, so read them as a signal, not a quote.</p>
+      <h2>What renters are telling us</h2>
+      <p>Visitors share what they saw or paid. Once an area and flat type has 3 reports from the last 6 months, the median appears here next to the estimate, and the price on its card starts to move towards what people report. Reports that look normal go live after automatic checks. Unusual ones are read by a person first. None is a verified listing, so treat the numbers as a signal.</p>
     </div>
     <div id="insights-box"></div>
     <div class="latest-snip"><h3>Latest reports</h3><ul class="rep-list" id="latest-box"></ul><p class="see-all" id="see-all" hidden><a href="/reports.html">See all reports &rarr;</a></p></div>
@@ -122,7 +143,7 @@
   <section id="submit">
     <div class="sec-head">
       <h2>Submit a rent</h2>
-      <p>Saw a flat, got a quote or pay rent already? Add the yearly figure and the date you saw it. Dated prices are what make this index useful.</p>
+      <p>Saw a flat, got a quote, or already pay rent? Add the yearly rent and the date you saw it. If you know the fees, add those too. Your report makes the numbers better for the next person looking. We do not ask for your name, phone number or email.</p>
     </div>
     <form class="form" id="form" novalidate>
       <div><label class="field-label" for="f-area">Area</label><select class="input" id="f-area" required></select></div>
@@ -135,7 +156,7 @@
       <div><label class="field-label" for="f-date">Date you saw it</label><input class="input num" id="f-date" type="date" required></div>
       <fieldset class="full fee-fields">
         <legend>Fees on top <span>(optional)</span></legend>
-        <p class="hint" style="margin:0 0 12px">If you know what was charged or quoted, add it. It helps show what people really pay. Leave blank if unsure.</p>
+        <p class="hint" style="margin:0 0 12px">If you know what was charged or quoted, add it. It shows what people really pay on top of rent. Leave blank if unsure.</p>
         <div class="fee-grid">
           <div><label class="field-label" for="f-agency">Agency fee (&#8358;)</label><input class="input num" id="f-agency" type="text" inputmode="numeric" autocomplete="off" placeholder="e.g. 65,000"></div>
           <div><label class="field-label" for="f-legal">Legal or agreement fee (&#8358;)</label><input class="input num" id="f-legal" type="text" inputmode="numeric" autocomplete="off" placeholder="e.g. 65,000"></div>
@@ -143,7 +164,7 @@
         </div>
       </fieldset>
       <div class="hp" aria-hidden="true"><label for="f-hp">Leave this empty</label><input id="f-hp" type="text" tabindex="-1" autocomplete="off"></div>
-      <div class="full"><div id="ts"></div><p class="hint">Do not put names, phone numbers or emails in the street field. Reports are checked before they show.</p></div>
+      <div class="full"><div id="ts"></div><p class="hint">Do not put names, phone numbers or emails in the street field. Normal-looking reports show straight away. Unusual ones are checked first.</p></div>
       <div class="full form-actions">
         <button class="btn" type="submit" id="f-submit">Submit rent</button>
         <span class="msg" id="f-msg" role="status"></span>
@@ -166,10 +187,11 @@
       <div class="col">
         <h3>Where prices come from</h3>
         <ul>
-          <li><span class="badge b-verified">Listing seen</span> a dated listing someone checked. None yet.</li>
-          <li><span class="badge b-estimate">Estimate</span> published averages and ranges, with the report and month shown on each row.</li>
-          <li><span class="badge b-unverified">Unverified</span> sent in by a visitor and not yet checked.</li>
+          <li><span class="badge b-estimate">Estimate</span> a published average or range, with the report and month shown on the card.</li>
+          <li><span class="badge b-blend">Estimate + reports</span> an area with at least 3 community reports. The price shown blends the estimate with the reports' median.</li>
+          <li><span class="badge b-blend">Mostly community reports</span> the reports now count for more than half.</li>
         </ul>
+        <p>The weight of the reports is their number divided by that number plus 10. Three reports count for about 23%, ten for 50%, thirty for 75%. We use the median, so one odd figure barely moves it, and reports older than 6 months drop out.</p>
         <p>Averages hide a lot. A 2-bedroom average is not the price of the flat you will find.</p>
       </div>
       <div class="col">
@@ -209,7 +231,7 @@
     <div class="disclaimer" id="disclaimer">
       <strong>Disclaimer</strong>
       <p>Lagos Rent Index is an independent comparison tool. It is not an estate agent, a landlord or a listing service, and it is not affiliated with any agent, landlord or property portal named here.</p>
-      <p>Prices come from published market reports (tagged "Estimate", with the source and month shown) and from visitors (tagged "Unverified"). Averages and ranges do not describe any one property. Actual rents vary by street, condition, floor and landlord, and change without notice. Confirm every price with the landlord before you pay.</p>
+      <p>Prices come from published market reports (tagged "Estimate", with the source and month shown) and from reports sent in by visitors, which are blended in once an area has enough of them. Visitor reports are not verified listings. Averages and ranges do not describe any one property. Actual rents vary by street, condition, floor and landlord, and change without notice. Confirm every price with the landlord before you pay.</p>
       <p>The tenancy information on this page summarises news reports and is not legal advice. The Tenancy Bill was still awaiting the governor's signature when this page was last updated. If you have a dispute or a contract to sign, speak to a lawyer or contact the relevant Lagos State authority.</p>
     </div>
     <div class="foot-bar">
