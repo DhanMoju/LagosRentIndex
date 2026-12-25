@@ -35,6 +35,8 @@
   ].map(function (r, i) {
     return { id: i, area: r[0], type: r[1], low: r[2], high: r[3], typical: r[4], src: r[5], iso: r[6], dlabel: r[7], note: r[8] };
   });
+  // Neighbourhoods per area. Keep in step with src/hoods.js.
+  var HOODS = {"Ikorodu": ["Odogunyan", "Laspotech (First Gate)", "Igbogbo", "Bayeku", "Imota", "Majidun", "Ikorodu Garage", "Agura", "Itamaga", "Ijede", "Ibeshe", "Ogolonto", "Isiu", "Oke-Eletu", "Ofin"], "Badagry": ["Badagry Town", "Ajara", "Topo", "Ikoga Zebbe", "Iworo", "Gbaji", "Mowo"], "Epe": ["Epe Town", "Eputu", "Poka", "Ejirin", "Itoikin", "Ibonwon", "Noforija", "Ketu-Ereyun"], "Ojo": ["Ojo Town", "Alaba", "Okokomaiko", "Iba", "Igbede", "Agboju", "Abule Osun", "Ajangbadi", "Volkswagen"], "Alimosho": ["Igando", "Egbeda", "Idimu", "Ikotun", "Ipaja", "Iyana Ipaja", "Akowonjo", "Shasha", "Egbe", "Isheri-Osun", "Ayobo", "Abesan", "Meiran", "Ijegun"], "Mushin": ["Idi-Oro", "Papa Ajao", "Ojuwoye", "Olorunsogo", "Daleko", "Ilasamaja", "Idi-Araba"], "Oshodi": ["Oshodi", "Isolo", "Ejigbo", "Okota", "Mafoluku", "Ajao Estate", "Bolade"], "Agege": ["Agege Central", "Pen Cinema", "Dopemu", "Oko-Oba", "Orile Agege", "Iju-Ishaga"], "Ajegunle": ["Layeni", "Boundary", "Tolu", "Wilmer", "Olodi-Apapa"], "Festac": ["Festac Town", "Amuwo Odofin", "Satellite Town", "Abule Ado", "Mile 2"], "Gbagada": ["Gbagada Phase 1", "Gbagada Phase 2", "Soluyi", "Medina", "Ifako", "Oworonshoki", "Bariga", "Pedro", "Anthony"], "Yaba": ["Sabo", "Alagomeji", "Onike", "Abule Ijesha", "Akoka", "Iwaya", "Jibowu", "Ebute Metta", "Adekunle", "Herbert Macaulay Way"], "Ajah": ["Sangotedo", "Abraham Adesanya", "Badore", "Ado Road", "Ogombo", "Awoyaya", "Lakowe", "Thomas Estate", "Jakande"], "Lekki Phase II": ["Chevron", "Ikota", "Osapa London", "Agungi", "Ologolo", "Igbo Efon", "Ilasan", "Ajiran", "Orchid Road"], "Ikeja": ["Ikeja GRA", "Allen Avenue", "Opebi", "Oregun", "Maryland", "Ogba", "Alausa", "Ojodu Berger", "Omole", "Magodo", "Agidingbi", "Adeniyi Jones"], "Lekki Phase I": ["Admiralty Way", "Oniru", "Elf", "Fola Osibo", "Freedom Way", "Lekki Gardens"], "Victoria Island": ["Adeola Odeku", "Ahmadu Bello Way", "Akin Adesola", "Ozumba Mbadiwe", "Idowu Taylor", "Tiamiyu Savage", "Kofo Abayomi", "Karimu Kotun"], "Ikoyi": ["Old Ikoyi", "Parkview", "Bourdillon", "Awolowo Road", "Gerrard Road", "Osborne"], "Banana Island": ["Banana Island"], "Eko Atlantic": ["Eko Atlantic"]};
   var AREAS = []; ROWS.forEach(function (r) { if (AREAS.indexOf(r.area) < 0) AREAS.push(r.area); });
 
 
@@ -75,9 +77,11 @@
   }
 
   /* ---------- crowd blend ---------- */
-  var CROWD = {}, BLEND_K = 10;
+  var CROWD = {}, CROWD_HOODS = {}, BLEND_K = 10;
+  function hoodsFor(area, type) { return CROWD_HOODS[area + '|' + type] || []; }
   function setCrowd(d) {
-    CROWD = {};
+    CROWD = {}; CROWD_HOODS = {};
+    if (d && d.hoods) d.hoods.forEach(function (g) { var k = g.area + '|' + g.type; (CROWD_HOODS[k] = CROWD_HOODS[k] || []).push(g); });
     if (d && d.groups) d.groups.forEach(function (g) { if (g.n >= d.minN && g.median != null) CROWD[g.area + '|' + g.type] = g; });
   }
   function blendOf(row) {
@@ -123,11 +127,11 @@
     var bits = [];
     [['agencyFee', 'Agency'], ['legalFee', 'Legal'], ['cautionFee', 'Caution']].forEach(function (p) { if (x[p[0]] != null) bits.push(p[1] + ' ' + fmt(x[p[0]])); });
     return h('li', { class: 'rep' },
-      h('div', { class: 'rep-top' }, h('b', { text: x.area + (x.place ? ', ' + x.place : '') }), h('span', { class: 'rep-rent num', text: fmt(x.rent) })),
+      h('div', { class: 'rep-top' }, h('b', { text: x.area + (x.hood ? ', ' + x.hood : '') }), h('span', { class: 'rep-rent num', text: fmt(x.rent) })),
       h('div', { class: 'rep-meta', text: (TYPE_ALL[x.type] || 'Other') + ' \u00B7 ' + (KIND[x.kind] || '') + ' \u00B7 seen ' + longDate(x.seenOn) }),
       bits.length ? h('div', { class: 'rep-fees', text: 'Fees on top: ' + bits.join(' \u00B7 ') }) : null);
   }
 
-  window.LRI = { reportRow: reportRow, SRC: SRC, TYPES: TYPES, ROWS: ROWS, AREAS: AREAS, $: $, fmt: fmt, clamp: clamp, short: short, h: h, fees: fees, fit: fit, FIT: FIT,
+  window.LRI = { HOODS: HOODS, hoodsFor: hoodsFor, reportRow: reportRow, SRC: SRC, TYPES: TYPES, ROWS: ROWS, AREAS: AREAS, $: $, fmt: fmt, clamp: clamp, short: short, h: h, fees: fees, fit: fit, FIT: FIT,
     longDate: longDate, estimateFor: estimateFor, setCrowd: setCrowd, blendOf: blendOf, loadCrowd: loadCrowd, rbar: rbar, commaInput: commaInput, KIND: KIND, TYPE_ALL: TYPE_ALL };
 })();

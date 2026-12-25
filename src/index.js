@@ -2,6 +2,7 @@
 // GET /api/admin/pending, POST /api/admin/review, GET /api/admin/suggestions, POST /api/admin/suggestion-done.
 // Everything else is served from ./public by the assets binding.
 
+import { HOODS } from './hoods.js';
 const AREAS = ['Ikorodu','Badagry','Epe','Ojo','Alimosho','Mushin','Oshodi','Agege','Ajegunle','Festac','Gbagada','Yaba','Ajah',
   'Lekki Phase II','Ikeja','Lekki Phase I','Victoria Island','Ikoyi','Banana Island','Eko Atlantic','Other'];
 const TYPES = ['self', 'mini', 'two', 'three', 'other'];
@@ -32,9 +33,9 @@ const TYPICAL = {
   'Lekki Phase II|two': [5100000, 5100000], 'Ikeja|two': [5200000, 5200000], 'Lekki Phase I|two': [8500000, 8500000],
   'Victoria Island|two': [12500000, 12500000], 'Ikoyi|two': [15000000, 15000000], 'Banana Island|two': [15500000, 15500000], 'Eko Atlantic|two': [26600000, 26600000]
 };
-function looksNormal(area, type, rent, place, env) {
+function looksNormal(area, type, rent, hoodListed, env) {
   if (String(env.AUTO_APPROVE) !== 'true') return false;
-  if (place) return false;                       // free text always gets a human look
+  if (!hoodListed) return false;                 // a neighbourhood typed by hand gets a human look
   const t = TYPICAL[area + '|' + type];
   if (!t) return false;                          // no published estimate to compare with
   return rent >= t[0] * 0.4 && rent <= t[1] * 2.5;
@@ -51,8 +52,8 @@ function ensureSchema(env) {
   if (!schemaReady) schemaReady = (async () => {
     const cols = await env.DB.prepare("SELECT name FROM pragma_table_info('submissions')").all();
     const have = new Set((cols.results || []).map((c) => c.name));
-    for (const c of ['agency_fee', 'legal_fee', 'caution_fee', 'unchecked']) {
-      if (!have.has(c)) { try { await env.DB.exec('ALTER TABLE submissions ADD COLUMN ' + c + ' INTEGER'); } catch (e) { if (!/duplicate column/i.test(String(e))) throw e; } }
+    for (const c of ['agency_fee', 'legal_fee', 'caution_fee', 'unchecked', 'hood']) {
+      if (!have.has(c)) { try { await env.DB.exec('ALTER TABLE submissions ADD COLUMN ' + c + (c === 'hood' ? ' TEXT' : ' INTEGER')); } catch (e) { if (!/duplicate column/i.test(String(e))) throw e; } }
     }
     await env.DB.exec("CREATE TABLE IF NOT EXISTS suggestions (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'new', ip_hash TEXT, created_at INTEGER NOT NULL)");
   })().catch((e) => { schemaReady = null; throw e; });
@@ -75,15 +76,18 @@ async function submit(req, env) {
 
   const area = String(b.area || ''), type = String(b.type || ''), kind = String(b.kind || '');
   const rent = Math.round(Number(b.rent)), seenOn = String(b.seenOn || '');
-  const place = String(b.place || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 60);
+  const clean = (v, n) => String(v || '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
+  const place = clean(b.place, 60), hood = clean(b.hood, 40);
   if (!AREAS.includes(area)) return fail(400, 'Choose an area from the list.');
+  if (!hood) return fail(400, 'Choose the neighbourhood.');
   if (!TYPES.includes(type)) return fail(400, 'Choose a flat type.');
   if (!KINDS.includes(kind)) return fail(400, 'Choose where the price comes from.');
   if (!(rent >= 50000 && rent <= 100000000)) return fail(400, 'Enter the yearly rent in naira, from 50,000 up.');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(seenOn) || isNaN(Date.parse(seenOn))) return fail(400, 'Add the date you saw this price.');
   if (seenOn > isoToday()) return fail(400, 'The date cannot be in the future.');
   if (Date.parse(isoToday()) - Date.parse(seenOn) > 400 * DAY) return fail(400, 'That date is too old. Use a price from the last 13 months.');
-  if (/\d{7,}/.test(place.replace(/[\s,.-]/g, '')) || /@/.test(place)) return fail(400, 'Leave phone numbers and emails out of the street field.');
+  if ([place, hood].some((x) => /\d{7,}/.test(x.replace(/[\s,.-]/g, '')) || /@/.test(x))) return fail(400, 'Leave phone numbers and emails out of the text fields.');
+  const hoodListed = (HOODS[area] || []).includes(hood);
   const fees = {};
   for (const [key, label] of [['agencyFee', 'agency fee'], ['legalFee', 'legal fee'], ['cautionFee', 'caution deposit']]) {
     const v = b[key];
@@ -124,8 +128,8 @@ async function submit(req, env) {
   const dup = await env.DB.prepare('SELECT 1 FROM submissions WHERE ip_hash = ? AND area = ? AND type = ? AND rent = ? AND created_at > ?').bind(ipHash, area, type, rent, now - DAY).first();
   if (dup) return json({ ok: true });
 
-  await env.DB.prepare('INSERT INTO submissions (area, place, type, kind, rent, seen_on, status, ip_hash, created_at, agency_fee, legal_fee, caution_fee, unchecked) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
-    .bind(area, place, type, kind, rent, seenOn, !unchecked && looksNormal(area, type, rent, place, env) ? 'approved' : 'pending', ipHash, now, fees.agencyFee, fees.legalFee, fees.cautionFee, unchecked ? 1 : 0).run();
+  await env.DB.prepare('INSERT INTO submissions (area, place, type, kind, rent, seen_on, status, ip_hash, created_at, agency_fee, legal_fee, caution_fee, unchecked, hood) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+    .bind(area, place, type, kind, rent, seenOn, !unchecked && looksNormal(area, type, rent, hoodListed, env) ? 'approved' : 'pending', ipHash, now, fees.agencyFee, fees.legalFee, fees.cautionFee, unchecked ? 1 : 0, hood).run();
   return json({ ok: true });
 }
 
@@ -159,12 +163,12 @@ function feeStats(rows) {
   }
   return out;
 }
-const pubRow = (r) => ({ area: r.area, place: r.place, type: r.type, kind: r.kind, rent: r.rent, seenOn: r.seen_on, agencyFee: r.agency_fee, legalFee: r.legal_fee, cautionFee: r.caution_fee });
+const pubRow = (r) => ({ area: r.area, hood: r.hood, type: r.type, kind: r.kind, rent: r.rent, seenOn: r.seen_on, agencyFee: r.agency_fee, legalFee: r.legal_fee, cautionFee: r.caution_fee });
 
 async function reports(env) {
   await ensureSchema(env);
-  const { results } = await env.DB.prepare("SELECT id, area, place, type, kind, rent, seen_on, " + FEE_COLS + " FROM submissions WHERE status = 'approved' ORDER BY created_at DESC LIMIT 2000").all();
-  const groups = {}, kinds = {}, areas = {};
+  const { results } = await env.DB.prepare("SELECT id, area, hood, type, kind, rent, seen_on, " + FEE_COLS + " FROM submissions WHERE status = 'approved' ORDER BY created_at DESC LIMIT 2000").all();
+  const groups = {}, hgroups = {}, kinds = {}, areas = {};
   let newest = '';
   const cutoff = new Date(Date.now() - 180 * 864e5).toISOString().slice(0, 10);
   const recentRows = [];
@@ -172,6 +176,7 @@ async function reports(env) {
     if (r.seen_on < cutoff) continue;
     recentRows.push(r);
     const k = r.area + '|' + r.type; (groups[k] = groups[k] || []).push(r);
+    if (r.hood) { const hk = r.area + '|' + r.hood + '|' + r.type; (hgroups[hk] = hgroups[hk] || []).push(r); }
     kinds[r.kind] = (kinds[r.kind] || 0) + 1; areas[r.area] = 1;
     if (r.seen_on > newest) newest = r.seen_on;
   }
@@ -183,9 +188,13 @@ async function reports(env) {
       latest: g.reduce((m, x) => (x.seen_on > m ? x.seen_on : m), '')
     };
   }).sort((a, b) => b.n - a.n);
+  const hoods = Object.keys(hgroups).map((k) => {
+    const g = hgroups[k], rents = g.map((x) => x.rent), n = g.length, enough = n >= MIN_N;
+    return { area: g[0].area, hood: g[0].hood, type: g[0].type, n, median: enough ? median(rents) : null, min: enough ? Math.min(...rents) : null, max: enough ? Math.max(...rents) : null };
+  }).sort((a, b) => b.n - a.n);
   return json({
     totals: { reports: recentRows.length, allTime: results.length, areas: Object.keys(areas).length, withMedian: out.filter((g) => g.n >= MIN_N).length, newest },
-    kinds, groups: out, minN: MIN_N, fees: feeStats(recentRows),
+    kinds, groups: out, hoods, minN: MIN_N, fees: feeStats(recentRows),
     recent: results.slice(0, 5).map(pubRow)
   }, 200, { 'cache-control': 'public, max-age=60' });
 }
@@ -193,14 +202,15 @@ async function reports(env) {
 // All approved reports, newest first, with optional filters and paging.
 async function reportList(env, url) {
   await ensureSchema(env);
-  const area = url.searchParams.get('area') || '', type = url.searchParams.get('type') || '';
+  const area = url.searchParams.get('area') || '', type = url.searchParams.get('type') || '', hood = (url.searchParams.get('hood') || '').slice(0, 40);
   const offset = Math.max(0, parseInt(url.searchParams.get('offset') || '0', 10) || 0);
   const where = ["status = 'approved'"], args = [];
   if (area && AREAS.includes(area)) { where.push('area = ?'); args.push(area); }
   if (type && TYPES.includes(type)) { where.push('type = ?'); args.push(type); }
+  if (hood) { where.push('hood = ?'); args.push(hood); }
   const w = where.join(' AND ');
   const total = await env.DB.prepare('SELECT COUNT(*) AS n FROM submissions WHERE ' + w).bind(...args).first();
-  const { results } = await env.DB.prepare('SELECT area, place, type, kind, rent, seen_on, ' + FEE_COLS + ' FROM submissions WHERE ' + w + ' ORDER BY seen_on DESC, id DESC LIMIT 50 OFFSET ?').bind(...args, offset).all();
+  const { results } = await env.DB.prepare('SELECT area, hood, type, kind, rent, seen_on, ' + FEE_COLS + ' FROM submissions WHERE ' + w + ' ORDER BY seen_on DESC, id DESC LIMIT 50 OFFSET ?').bind(...args, offset).all();
   return json({ total: total ? total.n : 0, offset, rows: results.map(pubRow) }, 200, { 'cache-control': 'public, max-age=60' });
 }
 
@@ -209,7 +219,7 @@ async function admin(req, env, path) {
   const auth = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
   if (!env.ADMIN_TOKEN || !safeEqual(auth, env.ADMIN_TOKEN)) return fail(401, 'Not authorised.');
   if (path === '/api/admin/pending' && req.method === 'GET') {
-    const { results } = await env.DB.prepare("SELECT id, area, place, type, kind, rent, seen_on, created_at, unchecked, " + FEE_COLS + " FROM submissions WHERE status = 'pending' ORDER BY created_at ASC LIMIT 200").all();
+    const { results } = await env.DB.prepare("SELECT id, area, hood, place, type, kind, rent, seen_on, created_at, unchecked, " + FEE_COLS + " FROM submissions WHERE status = 'pending' ORDER BY created_at ASC LIMIT 200").all();
     return json({ pending: results });
   }
   if (path === '/api/admin/all' && req.method === 'GET') {
@@ -218,7 +228,7 @@ async function admin(req, env, path) {
     const where = ['approved', 'pending', 'rejected'].includes(st) ? 'WHERE status = ?' : '';
     const args = where ? [st] : [];
     const total = await env.DB.prepare('SELECT COUNT(*) AS n FROM submissions ' + where).bind(...args).first();
-    const { results } = await env.DB.prepare('SELECT id, area, place, type, kind, rent, seen_on, status, created_at, unchecked, ' + FEE_COLS + ' FROM submissions ' + where + ' ORDER BY created_at DESC LIMIT 50 OFFSET ?').bind(...args, offset).all();
+    const { results } = await env.DB.prepare('SELECT id, area, hood, place, type, kind, rent, seen_on, status, created_at, unchecked, ' + FEE_COLS + ' FROM submissions ' + where + ' ORDER BY created_at DESC LIMIT 50 OFFSET ?').bind(...args, offset).all();
     const rows = results.map((r) => {
       const t = TYPICAL[r.area + '|' + r.type];
       return Object.assign({}, r, { odd: !t || r.rent < t[0] * 0.4 || r.rent > t[1] * 2.5 });

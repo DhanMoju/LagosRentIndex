@@ -27,7 +27,7 @@ input,select,button{font:inherit;padding:9px 12px;border:1px solid #DCE1D6;borde
   function naira(n){return '\u20A6'+Number(n).toLocaleString('en-US');}
   function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
   function row(x){
-    var r=el('div','row'),info=el('div'),b=el('b',null,x.area+(x.place?', '+x.place:'')+' \u00B7 '+(T[x.type]||x.type)+' \u00B7 '+naira(x.rent));
+    var r=el('div','row'),info=el('div'),b=el('b',null,x.area+(x.hood?', '+x.hood:'')+(x.place?' ('+x.place+')':'')+' \u00B7 '+(T[x.type]||x.type)+' \u00B7 '+naira(x.rent));
     var chip=el('span','chip '+(x.status==='approved'?'live':x.status==='rejected'?'gone':''),x.status==='approved'?'Live':x.status==='rejected'?'Removed':'Waiting');
     b.append(chip); if(x.odd){b.append(el('span','chip odd','Far from estimate'));} if(x.unchecked){b.append(el('span','chip odd','No human check'));}
     var fees=[];[['agency_fee','agency'],['legal_fee','legal'],['caution_fee','caution']].forEach(function(p){if(x[p[0]]!=null)fees.push(p[1]+' '+naira(x[p[0]]));});

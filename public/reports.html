@@ -22,6 +22,7 @@
     <div class="sec-head"><h2>All reports</h2><p>Everything renters have shared, newest first. Each line shows the yearly rent, the flat type, where the price came from, the date it was seen and, when given, the fees charged on top. These reports feed the medians and the prices on the main page. None is a verified listing, so treat them as a signal.</p></div>
     <div class="cmp-pick">
       <select class="input" id="r-area" aria-label="Filter by area"><option value="">All areas</option></select>
+      <select class="input" id="r-hood" aria-label="Filter by neighbourhood" disabled><option value="">All neighbourhoods</option></select>
       <select class="input" id="r-type" aria-label="Filter by flat type"><option value="">All flat types</option><option value="self">Self-contain</option><option value="mini">Mini-flat</option><option value="two">2-bedroom</option><option value="three">3-bedroom</option><option value="other">Something else</option></select>
     </div>
     <p class="hint" id="r-count" style="margin:0 0 10px"></p>
@@ -39,6 +40,7 @@
     $('r-msg').textContent = 'Loading\u2026'; $('r-more').hidden = true;
     var p = new URLSearchParams({ offset: String(offset) });
     if ($('r-area').value) p.set('area', $('r-area').value);
+    if ($('r-hood').value) p.set('hood', $('r-hood').value);
     if ($('r-type').value) p.set('type', $('r-type').value);
     fetch('/api/reports/list?' + p).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) {
       total = d.total; d.rows.forEach(function (x) { $('r-list').append(L.reportRow(x)); });
@@ -47,7 +49,13 @@
       $('r-more').hidden = offset >= total;
     }).catch(function () { $('r-msg').textContent = 'Could not load reports. Refresh in a moment.'; });
   }
-  $('r-area').addEventListener('change', function () { load(true); });
+  $('r-area').addEventListener('change', function () {
+    var hs = L.HOODS[$('r-area').value] || [], sel = $('r-hood');
+    sel.textContent = ''; sel.append(h('option', { value: '', text: 'All neighbourhoods' }));
+    hs.slice().sort().forEach(function (x) { sel.append(h('option', { value: x, text: x })); });
+    sel.disabled = !hs.length; load(true);
+  });
+  $('r-hood').addEventListener('change', function () { load(true); });
   $('r-type').addEventListener('change', function () { load(true); });
   $('r-more').addEventListener('click', function () { load(false); });
   load(true);
