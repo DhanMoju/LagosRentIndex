@@ -10,12 +10,13 @@ input,select,button{font:inherit;padding:9px 12px;border:1px solid #DCE1D6;borde
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.bar input{flex:1 1 200px;min-width:0}
 .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 12px;align-items:center;border-bottom:1px solid #DCE1D6;padding:12px 0}
 .row b{overflow-wrap:anywhere}.row small{color:#5A6358;display:block}.acts{display:flex;gap:8px;flex-wrap:wrap}
-.chip{display:inline-block;font-size:.72rem;font-weight:600;padding:2px 8px;border-radius:999px;margin-left:6px;background:#ECEFE9;color:#5A6358}.chip.live{background:rgba(20,112,63,.12);color:#14703F}.chip.odd{background:rgba(138,95,0,.13);color:#8A5F00}.chip.gone{background:rgba(138,31,31,.1);color:#8A1F1F}
-#st{color:#5A6358}@media(max-width:560px){.row{grid-template-columns:minmax(0,1fr)}}</style></head>
+     .chip{display:inline-block;font-size:.72rem;font-weight:600;padding:2px 8px;border-radius:999px;margin-left:6px;background:#ECEFE9;color:#5A6358}.chip.live{background:rgba(20,112,63,.12);color:#14703F}.chip.odd{background:rgba(138,95,0,.13);color:#8A5F00}.chip.gone{background:rgba(138,31,31,.1);color:#8A1F1F}
+#st,#bst{color:#5A6358}.pick{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.pick input{width:20px;height:20px;min-height:0;padding:0}@media(max-width:560px){.row{grid-template-columns:minmax(0,1fr)}}</style></head>
 <body><main><h1>Reports</h1>
 <div class="bar"><input id="t" type="password" autocomplete="off" placeholder="Admin token" aria-label="Admin token">
 <select id="f" aria-label="Show"><option value="approved">Live</option><option value="pending">Waiting for review</option><option value="rejected">Removed</option><option value="all">Everything</option></select>
 <button id="go" class="ok">Load</button><span id="st"></span></div>
+<div class="bar" id="bulk" hidden><label class="pick"><input type="checkbox" id="all"> Select all shown</label><button id="rm-sel" class="no">Remove selected</button><span id="bst"></span></div>
 <div id="list"></div><p><button id="more" hidden>Load more</button></p>
 <h1 style="margin-top:32px">Suggestions</h1><div id="sug"></div></main>
 <script>
@@ -27,24 +28,27 @@ input,select,button{font:inherit;padding:9px 12px;border:1px solid #DCE1D6;borde
   function naira(n){return '\u20A6'+Number(n).toLocaleString('en-US');}
   function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
   function row(x){
-    var r=el('div','row'),info=el('div'),b=el('b',null,x.area+(x.hood?', '+x.hood:'')+(x.place?' ('+x.place+')':'')+' \u00B7 '+(T[x.type]||x.type)+' \u00B7 '+naira(x.rent));
+    var r=el('div','row'),info=el('div'),cb=el('input');cb.type='checkbox';cb.className='sel';cb.dataset.id=x.id;cb.dataset.st=x.status;cb.setAttribute('aria-label','Select report');b=el('b',null,x.area+(x.hood?', '+x.hood:'')+(x.place?' ('+x.place+')':'')+' \u00B7 '+(T[x.type]||x.type)+' \u00B7 '+naira(x.rent));
     var chip=el('span','chip '+(x.status==='approved'?'live':x.status==='rejected'?'gone':''),x.status==='approved'?'Live':x.status==='rejected'?'Removed':'Waiting');
     b.append(chip); if(x.odd){b.append(el('span','chip odd','Far from estimate'));} if(x.unchecked){b.append(el('span','chip odd','No human check'));}
     var fees=[];[['agency_fee','agency'],['legal_fee','legal'],['caution_fee','caution']].forEach(function(p){if(x[p[0]]!=null)fees.push(p[1]+' '+naira(x[p[0]]));});
     var sm=el('small',null,x.kind+', seen '+x.seen_on+', sent '+new Date(x.created_at).toLocaleDateString('en-GB')+(fees.length?' \u00B7 '+fees.join(', '):''));
-    info.append(b,sm);
+    var top=el('label','pick');top.append(cb,b);info.append(top,sm);
     var acts=el('div','acts');
     function btn(label,cls,action){var bt=el('button',cls,label);bt.onclick=function(){bt.disabled=true;api('/api/admin/review',{method:'POST',body:JSON.stringify({id:x.id,action:action})}).then(function(){load(true);}).catch(function(e){$('st').textContent=e.message;bt.disabled=false;});};acts.append(bt);}
     if(x.status==='approved')btn('Remove','no','reject');
     else if(x.status==='pending'){btn('Approve','ok','approve');btn('Reject','no','reject');}
-    else btn('Restore','ok','approve');
+    else{btn('Restore','ok','approve');var d=el('button','no','Delete forever');d.onclick=function(){if(d.dataset.armed!=='1'){d.dataset.armed='1';d.textContent='Tap again to delete';setTimeout(function(){d.dataset.armed='0';d.textContent='Delete forever';},4000);return;}d.disabled=true;api('/api/admin/review',{method:'POST',body:JSON.stringify({id:x.id,action:'delete'})}).then(function(){load(true);}).catch(function(e){$('st').textContent=e.message;d.disabled=false;});};acts.append(d);}
     r.append(info,acts);return r;
   }
+  var seq=0;
   function load(reset){
+    var my=++seq;
     if(reset){offset=0;$('list').textContent='';}
     $('st').textContent='Loading...';
     api('/api/admin/all?status='+$('f').value+'&offset='+offset).then(function(d){
-      total=d.total;d.rows.forEach(function(x){$('list').append(row(x));});offset+=d.rows.length;
+      if(my!==seq)return;
+      total=d.total;$('bulk').hidden=false;d.rows.forEach(function(x){$('list').append(row(x));});offset+=d.rows.length;
       $('st').textContent=offset+' of '+total;$('more').hidden=offset>=total;
     }).catch(function(e){$('st').textContent=e.message;});
   }
@@ -54,6 +58,15 @@ input,select,button{font:inherit;padding:9px 12px;border:1px solid #DCE1D6;borde
       var bt=el('button','ok','Done');bt.onclick=function(){bt.disabled=true;api('/api/admin/suggestion-done',{method:'POST',body:JSON.stringify({id:x.id})}).then(function(){r.remove();}).catch(function(e){$('st').textContent=e.message;bt.disabled=false;});};
       r.append(info,bt);box.append(r);});
   }).catch(function(){});}
+  $('all').onchange=function(){[].forEach.call(document.querySelectorAll('.sel'),function(c){c.checked=$('all').checked;});};
+  $('rm-sel').onclick=function(){
+    var ids=[].filter.call(document.querySelectorAll('.sel'),function(c){return c.checked&&c.dataset.st!=='rejected';}).map(function(c){return c.dataset.id;});
+    if(!ids.length){$('bst').textContent='Tick the live or waiting reports to remove.';return;}
+    $('rm-sel').disabled=true;$('bst').textContent='Removing '+ids.length+'...';
+    ids.reduce(function(p,id){return p.then(function(){return api('/api/admin/review',{method:'POST',body:JSON.stringify({id:Number(id),action:'reject'})});});},Promise.resolve())
+      .then(function(){$('bst').textContent='';$('rm-sel').disabled=false;$('all').checked=false;load(true);})
+      .catch(function(e){$('bst').textContent=e.message;$('rm-sel').disabled=false;});
+  };
   $('go').onclick=function(){load(true);loadSug();};
   $('f').onchange=function(){if($('t').value)load(true);};
   $('more').onclick=function(){load(false);};

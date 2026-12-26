@@ -253,8 +253,9 @@ async function admin(req, env, path) {
   if (path === '/api/admin/review' && req.method === 'POST') {
     let b; try { b = await req.json(); } catch (e) { return fail(400, 'Bad request.'); }
     const id = Number(b && b.id), action = b && b.action;
-    if (!Number.isInteger(id) || !['approve', 'reject'].includes(action)) return fail(400, 'Bad request.');
-    await env.DB.prepare('UPDATE submissions SET status = ? WHERE id = ?').bind(action === 'approve' ? 'approved' : 'rejected', id).run();
+    if (!Number.isInteger(id) || !['approve', 'reject', 'delete'].includes(action)) return fail(400, 'Bad request.');
+    if (action === 'delete') await env.DB.prepare("DELETE FROM submissions WHERE id = ? AND status = 'rejected'").bind(id).run();
+    else await env.DB.prepare('UPDATE submissions SET status = ? WHERE id = ?').bind(action === 'approve' ? 'approved' : 'rejected', id).run();
     return json({ ok: true });
   }
   return fail(404, 'Not found.');
