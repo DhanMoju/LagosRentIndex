@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lagos tenancy rules | Lagos Rent Index</title>
+<meta name="description" content="What the Lagos tenancy law says about advance rent, agency and legal fees, receipts, quit notices and eviction, in plain language, with what is law today and what is still a bill.">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Instrument+Sans:wght@400;500;600&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/style.css">
+<style>
+.rl-status { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px; margin: 4px 0 18px; }
+.rl-status > div { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; background: var(--surface); }
+.rl-status b { display: block; margin-bottom: 4px; }
+.rl-status p { font-size: .88rem; color: var(--muted); }
+.rl-note { border: 1px solid var(--line); border-left: 4px solid var(--warn); background: var(--warn-soft); border-radius: 10px; padding: 12px 14px; font-size: .9rem; margin: 0 0 18px; }
+.rl-filters { display: grid; gap: 12px; margin: 0 0 14px; }
+.rl-filters .lbl { font-size: .78rem; color: var(--muted); margin-bottom: 6px; display: block; }
+.rl-count { font-size: .85rem; color: var(--muted); margin: 0 0 10px; }
+.rl-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.rl { border: 1px solid var(--line); background: var(--surface); border-radius: 14px; padding: 16px 18px; display: grid; gap: 10px; min-width: 0; }
+.rl h3 { font-size: 1.08rem; }
+.rl p, .rl li { font-size: .92rem; }
+.rl .what { color: var(--fg); }
+.rl .says { border-left: 3px solid var(--line); padding: 2px 0 2px 12px; color: var(--muted); font-size: .88rem; }
+.rl .says b { color: var(--fg); font-weight: 600; }
+.rl .meta { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: .8rem; color: var(--muted); }
+.rl .meta a { color: var(--accent); }
+.badge.b-law { background: var(--accent-soft); color: var(--accent); }
+.badge.b-bill { background: var(--info-soft); color: var(--info); }
+.badge.b-gov { background: var(--warn-soft); color: var(--warn); }
+.rl-empty { border: 1px dashed var(--line); border-radius: 12px; padding: 24px; text-align: center; color: var(--muted); }
+.chk { border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; background: var(--bg); margin: 0 0 22px; display: grid; gap: 14px; }
+.chk h3 { font-size: 1.1rem; }
+.chk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; }
+.chk-out { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.chk-out li { border-radius: 10px; padding: 10px 12px; font-size: .9rem; background: var(--surface); border: 1px solid var(--line); }
+.chk-out li.bad { background: var(--warn-soft); border-color: transparent; }
+.chk-out li.ok { background: var(--accent-soft); border-color: transparent; }
+.rl-sources ul { margin: 8px 0 0; padding-left: 18px; font-size: .88rem; color: var(--muted); display: grid; gap: 4px; }
+.rl-sources a { overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="nav">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d="M2 8 8 3l6 5M4 7v6h8V7" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Lagos Rent Index</a>
+    <nav class="nav-links" aria-label="Main"><a class="btn btn-sm" href="/#submit">Submit a rent</a></nav>
+  </header>
+  <div class="page-top"><a class="back" href="/">&larr; Back to all areas</a></div>
+
+  <section>
+    <div class="sec-head">
+      <h2>Lagos tenancy rules, in plain words</h2>
+      <p>Many people pay more than the law asks because nobody told them the rules. Pick what you are doing, read what the law says, and use it when a landlord or agent pushes back. Every rule shows whether it is law today, a government position or only a bill, and where it comes from. Last checked 26 December 2026.</p>
+    </div>
+
+    <div class="rl-status">
+      <div><b>Law today</b><p>The Tenancy Law of Lagos State 2011 (Cap. T1, Laws of Lagos State 2015). It does not apply in Apapa, Ikeja GRA, Ikoyi and Victoria Island.</p></div>
+      <div><b>Bill, not law yet</b><p>The Tenancy and Recovery of Premises Bill 2025 was passed by the Assembly on 4 December 2026 and waits for the governor to sign. Until he does, the 2011 law applies.</p></div>
+    </div>
+
+    <p class="rl-note"><b>General information, not legal advice.</b> For a dispute, a notice you received or a large payment, speak to a lawyer. You can also complain to LASRERA, the Lagos real estate regulator.</p>
+
+    <form class="chk" id="chk" onsubmit="return false">
+      <h3>Check what you were asked to pay</h3>
+      <div class="chk-grid">
+        <div><label class="field-label" for="c-rent">Yearly rent (&#8358;)</label><input class="input num" id="c-rent" type="text" inputmode="numeric" autocomplete="off" placeholder="1,200,000"></div>
+        <div><label class="field-label" for="c-who">You are</label>
+          <select class="input" id="c-who"><option value="new">Looking for a new flat</option><option value="yearly">Renting now, pay yearly</option><option value="monthly">Renting now, pay monthly</option></select></div>
+        <div><label class="field-label" for="c-months">Rent they want upfront (months)</label><input class="input num" id="c-months" type="text" inputmode="numeric" autocomplete="off" placeholder="12"></div>
+        <div><label class="field-label" for="c-agency">Agency fee (&#8358;)</label><input class="input num" id="c-agency" type="text" inputmode="numeric" autocomplete="off" placeholder="optional"></div>
+        <div><label class="field-label" for="c-legal">Legal and agreement fee (&#8358;)</label><input class="input num" id="c-legal" type="text" inputmode="numeric" autocomplete="off" placeholder="optional"></div>
+      </div>
+      <ul class="chk-out" id="chk-out" aria-live="polite"><li>Fill in the rent and what you were asked for. The result shows here.</li></ul>
+    </form>
+
+    <div class="rl-filters">
+      <div><span class="lbl">What do you need?</span><div class="chips" id="f-topic" role="group" aria-label="Topic"></div></div>
+      <div><span class="lbl">Show</span><div class="chips" id="f-status" role="group" aria-label="Status"></div></div>
+    </div>
+    <p class="rl-count" id="rl-count" role="status"></p>
+    <ul class="rl-list" id="rl-list"></ul>
+
+    <div class="rl-sources" style="margin-top:26px">
+      <h3 style="font-size:1.05rem">Where this comes from</h3>
+      <ul>
+        <li><a href="https://policyvault.africa/wp-content/uploads/policy/NGA596.pdf" rel="noopener">Tenancy Law 2011, Lagos State gazette (full text)</a></li>
+        <li><a href="https://lawpadi.com/10-things-lagosians-should-know-about-the-lagos-tenancy-law/" rel="noopener">LawPadi: 10 things Lagosians should know about the Tenancy Law</a></li>
+        <li><a href="https://lawpadi.com/evict-tenant-lagos/" rel="noopener">LawPadi: how to evict a tenant in Lagos</a></li>
+        <li><a href="https://nigeriapropertycentre.com/glossary/quit-notice" rel="noopener">Nigeria Property Centre: quit notice in Lagos</a></li>
+        <li><a href="https://privateproperty.ng/news/?p=1175" rel="noopener">PrivateProperty.ng: understanding the tenancy laws of Lagos State</a></li>
+        <li><a href="https://www.legit.ng/business-economy/economy/1745112-lagos-passes-tenancy-bill-rent-limits-agent-fees-key-explained/" rel="noopener">Legit.ng, 6 December 2026: Lagos passes new tenancy bill</a></li>
+        <li><a href="https://www.legit.ng/business-economy/industry/1748721-lagos-issues-fresh-warning-landlords-agents-tenancy-agreement-legal-fees/" rel="noopener">Legit.ng, 26 December 2026: Lagos warning on agreement and legal fees</a></li>
+        <li><a href="https://nigeriarealestateblog.com/lagos-tenancy-bill-passes-34-pages-awaiting-assent/" rel="noopener">Nigeria Real Estate Blog: bill awaiting assent, 2011 law still applies</a></li>
+      </ul>
+      <p class="hint">Laws change. If the governor signs the bill, parts of this page will be out of date until it is updated. Found a mistake? Use the suggestion box on the <a href="/#suggest">main page</a>.</p>
+    </div>
+  </section>
+
+  <footer style="margin-top:36px"><div class="foot-bar"><span>&copy; Lagos Rent Index</span><span><a href="/privacy.html">Privacy</a> &middot; <a href="/terms.html">Terms</a> &middot; <a href="/">Home</a></span></div></footer>
+</div>
+<script>
+(function () {
+  'use strict';
+  var L = window.LRI || {};
+  function $(id) { return document.getElementById(id); }
+  function h(tag, props) {
+    var el = document.createElement(tag);
+    if (props) Object.keys(props).forEach(function (k) {
+      var v = props[k]; if (v == null || v === false) return;
+      if (k === 'class') el.className = v; else if (k === 'text') el.textContent = v;
+      else if (k.indexOf('on') === 0) el.addEventListener(k.slice(2), v); else el.setAttribute(k, v === true ? '' : v);
+    });
+    for (var i = 2; i < arguments.length; i++) [].concat(arguments[i]).forEach(function (kid) { if (kid == null || kid === false) return; el.append(kid.nodeType ? kid : document.createTextNode(kid)); });
+    return el;
+  }
+  var NAIRA = function (n) { return '\u20A6' + Math.round(n).toLocaleString('en-US'); };
+
+  var TOPICS = [['all', 'Everything'], ['pay', 'Before I pay'], ['fees', 'Fees and deposits'], ['paper', 'Agreement and receipts'], ['live', 'Living there'], ['leave', 'Notice and eviction'], ['help', 'Where to complain']];
+  var STATUS = { law: ['b-law', 'Law today'], bill: ['b-bill', 'Bill, not law yet'], gov: ['b-gov', 'Government position'] };
+  var SRC = {
+    law: ['Tenancy Law 2011', 'https://policyvault.africa/wp-content/uploads/policy/NGA596.pdf'],
+    lp: ['LawPadi', 'https://lawpadi.com/10-things-lagosians-should-know-about-the-lagos-tenancy-law/'],
+    ev: ['LawPadi, eviction', 'https://lawpadi.com/evict-tenant-lagos/'],
+    npc: ['Nigeria Property Centre', 'https://nigeriapropertycentre.com/glossary/quit-notice'],
+    pp: ['PrivateProperty.ng', 'https://privateproperty.ng/news/?p=1175'],
+    bill: ['Legit.ng, 6 Dec 2026', 'https://www.legit.ng/business-economy/economy/1745112-lagos-passes-tenancy-bill-rent-limits-agent-fees-key-explained/'],
+    warn: ['Legit.ng, 26 Dec 2026', 'https://www.legit.ng/business-economy/industry/1748721-lagos-issues-fresh-warning-landlords-agents-tenancy-agreement-legal-fees/'],
+    zeal: ['Zeal News', 'https://zealnews.africa/en/post/lagos-tenancy-bill-has-finally-reached-the-decision-that-could-make-it-law']
+  };
+
+  // topic, status, title, what it means, what you may hear, source keys, reference
+  var RULES = [
+    ['pay', 'law', 'A new tenant cannot be asked for more than one year\u2019s rent',
+      'Landlords and agents may not demand or collect more than one year\u2019s rent from someone taking a flat. You also may not offer or pay more.',
+      '\u201CTwo years upfront or no flat.\u201D', ['law', 'lp'], 'Section 4'],
+    ['pay', 'law', 'A sitting tenant cannot be asked for more than a year (yearly) or six months (monthly)',
+      'If you already live there, a landlord cannot ask a yearly tenant for more than one year in advance or a monthly tenant for more than six months.',
+      '\u201CRenewal is two years now.\u201D', ['law', 'lp'], 'Section 4'],
+    ['pay', 'law', 'Paying over the limit is an offence for you too',
+      'The fine is \u20A6100,000 or up to three months in prison for both sides. Paying more \u201Cto be safe\u201D puts you on the wrong side of the law too.',
+      '\u201CEveryone pays two years here.\u201D', ['lp'], 'Section 4'],
+    ['pay', 'law', 'The law does not apply in four areas',
+      'The 2011 law does not cover Apapa, Ikeja GRA, Ikoyi and Victoria Island. Landlords there often ask for more than a year. The new bill would cover them if it becomes law.',
+      '\u201CThe law does not reach here.\u201D (In these areas that can be true for now.)', ['npc', 'bill'], 'Section 1'],
+    ['pay', 'bill', 'New bill: sitting monthly tenants, no more than three months',
+      'The passed bill cuts the limit for existing monthly tenants from six months to three. New and yearly tenants stay at one year. Fines rise to as much as \u20A61 million or three months in prison.',
+      '', ['bill'], 'Tenancy and Recovery of Premises Bill 2025'],
+    ['pay', 'bill', 'New bill: agents cannot collect from several people for one flat',
+      'An agent may not take money from more than one prospective tenant for the same property. Agents must register with LASRERA and pass rent to the landlord within seven days.',
+      '\u201CPay the form fee now, many people are interested.\u201D', ['bill'], 'Tenancy and Recovery of Premises Bill 2025'],
+
+    ['fees', 'gov', 'Legal and agreement fees: no more than 10% of one year\u2019s rent',
+      'On 26 December 2026 the Lagos government said landlords and agents may not charge more than 10% of annual rent as agreement or legal fees. On \u20A61,200,000 rent that is \u20A6120,000. The report does not name the clause this rests on.',
+      '\u201CLegal is 15% now.\u201D', ['warn'], 'Statement by the Special Adviser on Housing'],
+    ['fees', 'law', 'The 2011 law sets no fixed agency fee',
+      'The 10% agency fee that agents quote is common practice. I found no cap in the 2011 law. Ask what the fee is for and who hired the agent.',
+      '\u201CAgency is always 10%.\u201D', ['law'], 'Tenancy Law 2011'],
+    ['fees', 'bill', 'New bill: agency fee capped at 5% of one year\u2019s rent',
+      'If signed, the fee must be agreed with whoever hired the agent and cannot go above 5%. On \u20A61,200,000 rent that is \u20A660,000.',
+      '', ['bill'], 'Tenancy and Recovery of Premises Bill 2025'],
+    ['fees', 'bill', 'New bill: caution deposit refunded, minus documented damage',
+      'Landlords must refund the deposit after taking off damage they can document. The reports I read name no caution deposit rule in the 2011 law, so today get the refund terms written in your agreement.',
+      '\u201CCaution is not refundable.\u201D', ['bill'], 'Tenancy and Recovery of Premises Bill 2025'],
+
+    ['paper', 'law', 'You get a receipt every time you pay rent',
+      'A landlord must issue a receipt for rent paid, showing the date, the amount and the period it covers. Not issuing one is an offence with a fine of \u20A6100,000.',
+      '\u201CI will send the receipt later.\u201D', ['lp', 'pp'], 'Section 5'],
+    ['paper', 'law', 'A tenancy exists even without a written agreement',
+      'Lagos treats a letting as a tenancy whether it is written or spoken. In practice a written agreement protects you better, so ask to read the draft before you pay and keep the signed copy.',
+      '\u201CNo need for paper, we trust each other.\u201D', ['npc'], 'Tenancy Law 2011'],
+    ['paper', 'law', 'Service charge gets its own receipt and an account every six months',
+      'If you pay service charge, you get a separate receipt and a written account of how it was spent at least every six months.',
+      '\u201CService charge covers everything, no breakdown.\u201D', ['lp', 'pp'], 'Section 10'],
+
+    ['live', 'bill', 'New bill: you can challenge an unreasonable rent increase in court',
+      'The bill lets a tenant take an unreasonable increase to court and protects you from eviction while the case runs. The 2011 law has no such protection that I could find.',
+      '\u201CPay the new rent or leave.\u201D', ['bill'], 'Tenancy and Recovery of Premises Bill 2025'],
+    ['live', 'law', 'A landlord cannot force you out',
+      'The 2011 law already bans using force or other unlawful means to remove a tenant. Only a court can order you out.',
+      '\u201CWe will change the lock tomorrow.\u201D', ['zeal'], 'Tenancy Law 2011'],
+    ['live', 'bill', 'New bill: no changing locks, removing your things or cutting utilities',
+      'These are named as unlawful ways to push a tenant out, outside the proper court process.',
+      '', ['bill'], 'Tenancy and Recovery of Premises Bill 2025'],
+
+    ['leave', 'law', 'The landlord must give notice, and how long depends on your tenancy',
+      'Unless your agreement says otherwise: tenant at will, one week. Monthly, one month. Quarterly or half-yearly, three months. Yearly, six months.',
+      '\u201CYou have two weeks to leave.\u201D (On a yearly tenancy that is not enough.)', ['ev', 'npc'], 'Section 13(1)'],
+    ['leave', 'law', 'When a fixed term ends, no quit notice is needed',
+      'If your agreement was for a fixed period and it has run out, the landlord skips the quit notice. They must still serve a written seven-day notice of intention to recover possession before going to court.',
+      '', ['ev', 'npc'], 'Section 13(5)'],
+    ['leave', 'law', 'Seven days\u2019 notice, then court',
+      'After the quit notice runs out, the landlord serves a seven-day notice of intention to recover possession. Only after that can a case be filed. A landlord cannot remove you without a court order.',
+      '\u201CIt is my house, pack out today.\u201D', ['ev', 'npc'], 'Section 13'],
+    ['leave', 'law', 'Long arrears can shorten the notice',
+      'A quarterly or half-yearly tenant a year behind on rent, or a monthly tenant six months behind, can be served the seven-day notice without a quit notice first. Staying current matters.',
+      '', ['pp'], 'Section 13'],
+    ['leave', 'bill', 'New bill: faster hearings and courier delivery of notices',
+      'Courts would aim to begin hearings within 14 days, and delivery of notices by courier would be recognised.',
+      '', ['bill'], 'Tenancy and Recovery of Premises Bill 2025'],
+
+    ['help', 'gov', 'Report illegal fees to LASRERA',
+      'Tenants can report excess fees to the Lagos State Real Estate Regulatory Authority by visiting its office or using its online complaint channels. Keep your receipts, messages and agreement as proof.',
+      '', ['warn'], 'LASRERA'],
+    ['help', 'law', 'Keep evidence of everything you pay',
+      'Ask for receipts, pay into an account in the landlord\u2019s or agent\u2019s name where you can, and save chat messages that state the amounts asked. This is practical advice, not a legal rule.',
+      '', [], 'Tip']
+  ];
+
+  var st = { topic: 'all', status: 'all' };
+  function chip(box, items, key) {
+    box.textContent = '';
+    items.forEach(function (t) {
+      box.append(h('button', { type: 'button', class: 'chip', 'aria-pressed': String(st[key] === t[0]), text: t[1], onclick: function () { st[key] = t[0]; paint(); } }));
+    });
+  }
+  function paint() {
+    chip($('f-topic'), TOPICS, 'topic');
+    chip($('f-status'), [['all', 'All'], ['law', 'Law today'], ['bill', 'Bill only'], ['gov', 'Government position']], 'status');
+    var list = RULES.filter(function (r) { return (st.topic === 'all' || r[0] === st.topic) && (st.status === 'all' || r[1] === st.status); });
+    var box = $('rl-list'); box.textContent = '';
+    $('rl-count').textContent = list.length + (list.length === 1 ? ' rule' : ' rules');
+    if (!list.length) { box.append(h('li', { class: 'rl-empty', text: 'Nothing matches. Try another topic or show all.' })); return; }
+    list.forEach(function (r) {
+      var s = STATUS[r[1]];
+      var links = r[5].map(function (k, i) { return [i ? ' \u00B7 ' : '', h('a', { href: SRC[k][1], rel: 'noopener', target: '_blank', text: SRC[k][0] })]; });
+      box.append(h('li', { class: 'rl' },
+        h('div', null, h('span', { class: 'badge ' + s[0], text: s[1] })),
+        h('h3', { text: r[2] }),
+        h('p', { class: 'what', text: r[3] }),
+        r[4] ? h('p', { class: 'says' }, h('b', { text: 'You may hear: ' }), r[4]) : null,
+        h('div', { class: 'meta' }, h('span', { text: r[6] }), links.length ? h('span', null, 'Source: ', links) : null)));
+    });
+  }
+  paint();
+
+  /* ---------- checker ---------- */
+  function num(id) { var d = $(id).value.replace(/\D/g, ''); return d ? parseInt(d, 10) : 0; }
+  function commas(id) {
+    var el = $(id);
+    el.addEventListener('input', function () { var d = el.value.replace(/\D/g, '').slice(0, 12); el.value = d ? parseInt(d, 10).toLocaleString('en-US') : ''; run(); });
+  }
+  ['c-rent', 'c-agency', 'c-legal'].forEach(commas);
+  $('c-months').addEventListener('input', function () { $('c-months').value = $('c-months').value.replace(/\D/g, '').slice(0, 3); run(); });
+  $('c-who').addEventListener('change', run);
+  function run() {
+    var rent = num('c-rent'), months = num('c-months'), agency = num('c-agency'), legal = num('c-legal'), who = $('c-who').value;
+    var out = $('chk-out'); out.textContent = '';
+    function add(cls, t) { out.append(h('li', { class: cls, text: t })); }
+    if (!rent) { add('', 'Fill in the rent and what you were asked for. The result shows here.'); return; }
+    if (months) {
+      var cap = who === 'monthly' ? 6 : 12, label = who === 'monthly' ? 'six months for a sitting monthly tenant' : 'one year (12 months)';
+      if (months > cap) add('bad', 'Asked for ' + months + ' months (' + NAIRA(rent / 12 * months) + '). The 2011 law allows up to ' + label + '. Paying more is an offence for both sides. In Apapa, Ikeja GRA, Ikoyi and Victoria Island the 2011 law does not apply.');
+      else add('ok', months + ' months is within the 2011 limit of ' + label + '.');
+      if (who === 'monthly' && months > 3) add('', 'The new bill, if signed, would cut the limit for sitting monthly tenants to three months.');
+    }
+    if (legal) {
+      var lp = legal / rent * 100, lcap = rent * 0.1;
+      if (legal > lcap) add('bad', 'Legal and agreement fee is ' + lp.toFixed(1).replace(/\.0$/, '') + '% of rent. The Lagos government says the limit is 10%, which is ' + NAIRA(lcap) + ' on this rent.');
+      else add('ok', 'Legal and agreement fee is ' + lp.toFixed(1).replace(/\.0$/, '') + '% of rent, within the 10% the government has stated.');
+    }
+    if (agency) {
+      var ap = agency / rent * 100, acap = rent * 0.05;
+      if (agency > acap) add('', 'Agency fee is ' + ap.toFixed(1).replace(/\.0$/, '') + '% of rent. The 2011 law sets no cap, but the passed bill would cap it at 5%, which is ' + NAIRA(acap) + ' on this rent. Ask who hired the agent and who should pay.');
+      else add('ok', 'Agency fee is ' + ap.toFixed(1).replace(/\.0$/, '') + '% of rent, within the 5% cap in the new bill.');
+    }
+    if (!months && !legal && !agency) add('', 'Add the months of rent they want upfront, or a fee, to see how it compares.');
+  }
+  run();
+})();
+</script>
+</body>
+</html>
