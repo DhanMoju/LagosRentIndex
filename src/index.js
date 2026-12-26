@@ -36,8 +36,12 @@ const TYPICAL = {
 function looksNormal(area, type, rent, hoodListed, env) {
   if (String(env.AUTO_APPROVE) !== 'true') return false;
   if (!hoodListed) return false;                 // a neighbourhood typed by hand gets a human look
-  const t = TYPICAL[area + '|' + type];
-  if (!t) return false;                          // no published estimate to compare with
+  let t = TYPICAL[area + '|' + type];
+  if (!t) {                                      // no published estimate: scale the area's 2-bedroom figure
+    const two = TYPICAL[area + '|two'], f = { self: 0.35, mini: 0.6, three: 1.5 }[type];
+    if (!two || !f) return false;
+    t = [two[0] * f, two[1] * f];
+  }
   return rent >= t[0] * 0.4 && rent <= t[1] * 2.5;
 }
 

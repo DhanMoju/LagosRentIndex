@@ -6,7 +6,7 @@
     npc: 'Nigeria Property Centre averages, August 2026, via Legit.ng',
     legit: 'Legit.ng Ikorodu rent guide, 5 Sep 2026'
   };
-  var TYPES = { self: 'Self-contain', mini: 'Mini-flat', two: '2-bedroom' };
+  var TYPES = { self: 'Self-contain', mini: 'Mini-flat', two: '2-bedroom', three: '3-bedroom' };
   // [area, type, low, high, typical, source, ISO date, dateLabel, note]
   var ROWS = [
     ['Ikorodu','self',300000,400000,400000,'legit','2026-09-05','Sep 2026','Range from the guide. The typical figure is the average it quotes.'],
@@ -90,6 +90,16 @@
     var w = g.n / (g.n + BLEND_K);
     return { w: w, n: g.n, median: g.median, min: g.min, max: g.max, value: Math.round(((1 - w) * row.typical + w * g.median) / 1000) * 1000 };
   }
+  // Cards for area and flat-type combinations that have enough reports but no published estimate.
+  function crowdRows() {
+    var out = [];
+    Object.keys(CROWD).forEach(function (k) {
+      var g = CROWD[k];
+      if (!TYPES[g.type] || AREAS.indexOf(g.area) < 0 || estimateFor(g.area, g.type)) return;
+      out.push({ id: 'c|' + k, area: g.area, type: g.type, low: g.min, high: g.max, typical: g.median, src: 'crowd', iso: '', dlabel: '', note: 'Based only on reports from visitors. No published estimate yet.', crowdOnly: true, n: g.n });
+    });
+    return out;
+  }
   function loadCrowd() {
     return fetch('/api/reports').then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) { setCrowd(d); return d; });
   }
@@ -132,6 +142,6 @@
       bits.length ? h('div', { class: 'rep-fees', text: 'Fees on top: ' + bits.join(' \u00B7 ') }) : null);
   }
 
-  window.LRI = { HOODS: HOODS, hoodsFor: hoodsFor, reportRow: reportRow, SRC: SRC, TYPES: TYPES, ROWS: ROWS, AREAS: AREAS, $: $, fmt: fmt, clamp: clamp, short: short, h: h, fees: fees, fit: fit, FIT: FIT,
+  window.LRI = { crowdRows: crowdRows, HOODS: HOODS, hoodsFor: hoodsFor, reportRow: reportRow, SRC: SRC, TYPES: TYPES, ROWS: ROWS, AREAS: AREAS, $: $, fmt: fmt, clamp: clamp, short: short, h: h, fees: fees, fit: fit, FIT: FIT,
     longDate: longDate, estimateFor: estimateFor, setCrowd: setCrowd, blendOf: blendOf, loadCrowd: loadCrowd, rbar: rbar, commaInput: commaInput, KIND: KIND, TYPE_ALL: TYPE_ALL };
 })();

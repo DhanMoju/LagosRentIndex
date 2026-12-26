@@ -150,7 +150,7 @@
       <div id="hood-other-wrap" hidden><label class="field-label" for="f-hood-other">Type the neighbourhood</label><input class="input" id="f-hood-other" type="text" maxlength="40" autocomplete="off" placeholder="e.g. Odo-Egiri"></div>
       <div><label class="field-label" for="f-place">Street or landmark (optional)</label><input class="input" id="f-place" type="text" maxlength="60" autocomplete="off" placeholder="e.g. near the Total filling station"><p class="hint" style="margin:6px 0 0">Only we see this. It is never shown on the site.</p></div>
       <div><label class="field-label" for="f-type">Flat type</label>
-        <select class="input" id="f-type"><option value="self">Self-contain</option><option value="mini">Mini-flat (room and parlour)</option><option value="two">2-bedroom</option><option value="three">3-bedroom</option><option value="other">Something else</option></select></div>
+        <select class="input" id="f-type"><option value="self">Self-contain</option><option value="mini">Mini-flat (room and parlour)</option><option value="two">2-bedroom</option><option value="three">3-bedroom</option></select></div>
       <div><label class="field-label" for="f-rent">Yearly rent (&#8358;)</label><input class="input num" id="f-rent" type="text" inputmode="numeric" autocomplete="off" placeholder="650,000" required></div>
       <div><label class="field-label" for="f-kind">Where it comes from</label>
         <select class="input" id="f-kind"><option value="listing">A listing I saw</option><option value="agent">An agent's quote</option><option value="landlord">A landlord's quote</option><option value="paying">Rent I pay</option></select></div>
@@ -341,7 +341,7 @@
   /* ---------- results ---------- */
   function chipsForType() {
     var box = $('type-chips'); box.textContent = '';
-    [['all', 'All types'], ['self', 'Self-contain'], ['mini', 'Mini-flat'], ['two', '2-bedroom']].forEach(function (t) {
+    [['all', 'All types'], ['self', 'Self-contain'], ['mini', 'Mini-flat'], ['two', '2-bedroom'], ['three', '3-bedroom']].forEach(function (t) {
       box.append(h('button', { type: 'button', class: 'chip', 'aria-pressed': String(state.type === t[0]), text: t[1], onclick: function () { state.type = t[0]; chipsForType(); renderResults(); } }));
     });
   }
@@ -366,7 +366,7 @@
     go.href = picks.length < 2 ? '#' : '/compare.html?p=' + picks.map(encodeURIComponent).join(',');
   }
   function hoodBlock(row) {
-    if (estimateFor(row.area, row.type).id !== row.id) return null;
+    if (!row.crowdOnly && estimateFor(row.area, row.type).id !== row.id) return null;
     var hs = L.hoodsFor(row.area, row.type); if (!hs.length) return null;
     var ready = hs.filter(function (g) { return g.median != null; }), waiting = hs.filter(function (g) { return g.median == null; });
     var items = ready.map(function (g) { return h('li', null, h('span', { text: g.hood }), h('b', { class: 'num', text: fmt(g.median) }), h('small', { text: g.n + ' reports' })); })
@@ -376,13 +376,13 @@
       more.length ? h('details', null, h('summary', { text: 'Show ' + more.length + ' more' }), h('ul', null, more)) : null);
   }
   function card(row, rent) {
-    var b = blendOf(row), shown = b ? b.value : row.typical;
+    var b = row.crowdOnly ? null : blendOf(row), shown = b ? b.value : row.typical;
     var f = fees(shown, state.a, state.l, state.c), k = fit({ low: row.low, high: row.high, typical: shown }, rent), ft = FIT[k];
-    var trust = b
+    var trust = row.crowdOnly ? h('span', { class: 'badge b-blend', text: 'Community reports only \u00B7 ' + row.n }) : b
       ? h('span', { class: 'badge b-blend', text: (b.w >= 0.5 ? 'Mostly community reports \u00B7 ' + b.n : 'Estimate + ' + b.n + ' reports') })
       : h('span', { class: 'badge b-estimate', text: 'Estimate \u00B7 ' + row.dlabel });
     var bar = rbar(row, b);
-    var key = row.area + '~' + row.type, isNewest = estimateFor(row.area, row.type).id === row.id;
+    var key = row.area + '~' + row.type, isNewest = !row.crowdOnly && estimateFor(row.area, row.type).id === row.id;
     var pick = isNewest ? h('label', { class: 'pick' }, h('input', { type: 'checkbox', checked: picks.indexOf(key) >= 0 ? true : null, 'aria-label': 'Compare ' + row.area + ' ' + TYPES[row.type],
       onchange: function (e) { togglePick(key, e.target); } }), 'Compare') : null;
     return h('article', { class: 'card' },
@@ -396,18 +396,18 @@
       hoodBlock(row),
       b ? h('p', { class: 'blend-note', text: 'Blended from the ' + row.dlabel + ' estimate (' + fmt(row.typical) + ') and ' + b.n + ' approved reports (median ' + fmt(b.median) + '). The more reports, the more weight they get.' }) : null,
       h('div', { class: 'card-foot' },
-        h('span', { text: 'Source: ' + SRC[row.src] + '. Date: ' + row.dlabel + '.' }),
+        h('span', { text: row.crowdOnly ? 'Source: reports from visitors in the last 6 months.' : 'Source: ' + SRC[row.src] + '. Date: ' + row.dlabel + '.' }),
         h('span', { text: row.note }),
         h('button', { type: 'button', class: 'btn btn-ghost btn-sm', text: 'Submit a rent here', onclick: function () { goSubmit(row); } })));
   }
   function renderResults() {
     var rent = rentNow(), q = state.q.trim().toLowerCase();
-    var list = ROWS.filter(function (r) { return (state.type === 'all' || r.type === state.type) && (!q || r.area.toLowerCase().indexOf(q) >= 0); });
+    var list = ROWS.concat(L.crowdRows()).filter(function (r) { return (state.type === 'all' || r.type === state.type) && (!q || r.area.toLowerCase().indexOf(q) >= 0); });
     list.sort(function (x, y) {
       if (state.sort === 'name') return x.area.localeCompare(y.area) || x.typical - y.typical;
       return state.sort === 'desc' ? y.typical - x.typical : x.typical - y.typical;
     });
-    var within = list.filter(function (r) { var b = blendOf(r); return fit({ low: r.low, high: r.high, typical: b ? b.value : r.typical }, rent) !== 'no'; }).length;
+    var within = list.filter(function (r) { var b = r.crowdOnly ? null : blendOf(r); return fit({ low: r.low, high: r.high, typical: b ? b.value : r.typical }, rent) !== 'no'; }).length;
     var out = $('results'); out.textContent = '';
     out.append(h('div', { class: 'group-title' }, h('h3', { text: 'Rent of ' + fmt(rent) + ' a year' }), h('span', { text: within + ' of ' + list.length + ' price points fit' })));
     if (list.length) out.append(h('div', { class: 'cards' }, list.map(function (r) { return card(r, rent); })));
