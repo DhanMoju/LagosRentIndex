@@ -426,6 +426,8 @@
   }
   function fillHoods() {
     var area = $('f-area').value, sel = $('f-hood'), hs = L.HOODS[area] || [];
+    if (sel.dataset.area === area) return;
+    sel.dataset.area = area;
     sel.textContent = ''; $('hood-other-wrap').hidden = true; $('f-hood-other').value = '';
     if (!area) { sel.append(h('option', { value: '', text: 'Choose an area first' })); sel.disabled = true; return; }
     sel.disabled = false; sel.append(h('option', { value: '', text: 'Choose a neighbourhood' }));
@@ -434,6 +436,9 @@
     if (!hs.length) { sel.value = '__other'; $('hood-other-wrap').hidden = false; }
   }
   $('f-area').addEventListener('change', fillHoods);
+  $('f-area').addEventListener('input', fillHoods);
+  window.addEventListener('pageshow', fillHoods);
+  fillHoods();
   $('f-hood').addEventListener('change', function () { var o = $('f-hood').value === '__other'; $('hood-other-wrap').hidden = !o; if (o) $('f-hood-other').focus(); });
   function hoodNow() { var v = $('f-hood').value; return v === '__other' ? $('f-hood-other').value.trim() : v; }
   function digitsOf(id) { var d = $(id).value.replace(/\D/g, ''); return d ? parseInt(d, 10) : null; }
@@ -455,6 +460,7 @@
     e.preventDefault();
     var area = $('f-area').value, rent = parseInt($('f-rent').value.replace(/\D/g, ''), 10) || 0;
     if (!area) { say('Choose the area first.', 'err'); return; }
+    fillHoods();
     if (!hoodNow()) { say('Choose the neighbourhood, or type it if it is not listed.', 'err'); return; }
     if (!(rent >= 50000 && rent <= 100000000)) { say('Enter the yearly rent in naira, from \u20A650,000 up.', 'err'); return; }
     if (!$('f-date').value) { say('Add the date you saw this price.', 'err'); return; }
