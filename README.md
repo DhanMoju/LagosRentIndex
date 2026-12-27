@@ -18,7 +18,7 @@ Your site will live at `https://lagos-rent-index.<your-subdomain>.workers.dev`. 
 Reports with no street text and a rent within a normal band for that area and flat type (0.4x to 2.5x the published estimate) are approved automatically. Everything else waits as pending: open `/admin.html`, paste your ADMIN_TOKEN, and approve or reject. To review everything by hand, set `AUTO_APPROVE` to `"false"` in `wrangler.jsonc`.
 
 ## Change the contact email
-Find and replace `danielfakus@gmail.com` in `public/` (index, privacy, terms).
+Find and replace `lagosrentindex@gmail.com` in `public/` (index, privacy, terms).
 
 ## Local test
 Create `.dev.vars` with `TURNSTILE_SECRET=1x0000000000000000000000000000000AA`, `ADMIN_TOKEN=test`, `IP_SALT=test`, run step 4 with `--local`, then `npx wrangler dev`.
