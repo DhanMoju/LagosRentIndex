@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>3D rent map | Lagos Rent Index</title>
+<meta name="description" content="A 3D map of Lagos. Taller columns mean higher yearly rent. Tap an area to see its typical rent, range and where the number comes from.">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Instrument+Sans:wght@400;500;600&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/style.css">
+<style>
+.map-box { position: relative; height: clamp(420px, 68vh, 680px); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--surface); }
+.map-box #map { position: absolute; inset: 0; }
+.map-start { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; background: var(--surface); z-index: 2; }
+.map-start p { color: var(--muted); max-width: 34ch; font-size: .92rem; }
+.map-tools { position: absolute; top: 10px; right: 10px; display: flex; gap: 8px; z-index: 3; }
+.map-tools .btn { background: var(--bg); box-shadow: 0 1px 4px rgba(20,24,26,.15); }
+.map-note { position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 3; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: .86rem; }
+.lbl { font: 600 11px/1.2 var(--font-num); color: var(--fg); background: rgba(255,255,255,.88); border-radius: 6px; padding: 2px 6px; white-space: nowrap; pointer-events: none; box-shadow: 0 0 0 1px rgba(20,24,26,.08); }
+.lbl.off { opacity: .55; font-weight: 500; }
+.hide-dense .lbl.dense { display: none; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; font-size: .8rem; color: var(--muted); align-items: center; }
+.legend i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; margin-right: 6px; vertical-align: -2px; }
+.detail { margin-top: 14px; border: 1px solid var(--line); background: var(--surface); border-radius: 14px; padding: 16px 18px; }
+.detail h3 { font-size: 1.15rem; }
+.detail .big { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 1.6rem; font-weight: 600; margin-top: 4px; }
+.detail dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin-top: 10px; font-size: .9rem; }
+.detail dt { color: var(--muted); }
+.detail dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.maplist { margin-top: 22px; display: grid; gap: 8px; }
+.maplist button { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; text-align: left; width: 100%; border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 10px 14px; min-height: 44px; cursor: pointer; font: inherit; color: var(--fg); }
+.maplist button:hover { border-color: var(--muted); }
+.maplist button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.maplist .v { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-weight: 600; }
+.maplist .n { font-size: .78rem; color: var(--muted); white-space: nowrap; }
+.maplist .nodata { color: var(--muted); }
+.maplist h3 { font-size: 1rem; margin: 18px 0 2px; }
+.maplibregl-ctrl-attrib { font-size: 11px; }
+@media (max-width: 440px) { .map-box { height: clamp(380px, 62vh, 560px); } .maplist button { grid-template-columns: minmax(0, 1fr) auto; } .maplist .n { grid-column: 1 / -1; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+<link rel="stylesheet" href="/vendor/maplibre-gl.css">
+<script src="/shared.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <header class="nav">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d="M2 8 8 3l6 5M4 7v6h8V7" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      Lagos Rent Index
+    </a>
+    <nav class="nav-links" aria-label="Main"><a class="btn btn-sm" href="/#submit">Submit a rent</a></nav>
+  </header>
+  <div class="page-top"><a class="back" href="/">&larr; Back to all areas</a></div>
+  <section>
+    <div class="sec-head"><h2>3D rent map</h2><p>Each column is an area of Lagos. A taller column means a higher yearly rent. Tap a column or an area in the list to see where its number comes from.</p></div>
+    <div class="chips" id="type-chips" role="group" aria-label="Flat type"></div>
+    <p class="hint" id="coverage" role="status"></p>
+    <div class="map-box" id="box">
+      <div id="map" role="img" aria-label="3D map of Lagos with a column for each area. The list below has the same figures."></div>
+      <div class="map-start" id="start"><strong>3D map</strong><p>The map uses more data and battery than the rest of the site. The list below works without it.</p><button class="btn" type="button" id="start-btn">Start the 3D map</button></div>
+      <div class="map-tools" id="tools" hidden><button class="btn btn-ghost btn-sm" type="button" id="tilt">Top view</button><button class="btn btn-ghost btn-sm" type="button" id="reset">Reset</button></div>
+      <div class="map-note" id="map-note" hidden></div>
+    </div>
+    <div class="legend" id="legend" aria-label="Colour key"></div>
+    <div class="detail" id="detail" aria-live="polite"><h3>Pick an area</h3><p class="muted">Tap a column on the map or an area in the list.</p></div>
+    <div class="maplist" id="list"></div>
+    <p class="hint">Yearly rent. Prices come from published reports and listings, each with its date, and blend in community reports where an area has enough of them. Column positions are approximate area centres. Confirm every price with the landlord.</p>
+  </section>
+</div>
+<script src="/vendor/maplibre-gl.js"></script>
+<script>
+(function () {
+  'use strict';
+  var L = window.LRI, $ = L.$;
+  // Approximate centre of each area as [longitude, latitude]. 'd' marks areas that sit close together,
+  // whose labels are hidden until the map is zoomed in. Column height stays the same size on screen at any zoom.
+  var PLACE = {
+    'Ikorodu': { c: [3.5105, 6.6194] }, 'Badagry': { c: [2.8876, 6.4156] }, 'Epe': { c: [3.9753, 6.5841] },
+    'Ojo': { c: [3.1833, 6.4667] }, 'Alimosho': { c: [3.2500, 6.5833] }, 'Mushin': { c: [3.3558, 6.5355], d: 1 },
+    'Oshodi': { c: [3.3410, 6.5550], d: 1 }, 'Agege': { c: [3.3210, 6.6190], d: 1 }, 'Ajegunle': { c: [3.3330, 6.4500], d: 1 },
+    'Festac': { c: [3.2830, 6.4690], d: 1 }, 'Gbagada': { c: [3.3880, 6.5540], d: 1 }, 'Yaba': { c: [3.3711, 6.5095], d: 1 },
+    'Ajah': { c: [3.5852, 6.4698] }, 'Lekki Phase II': { c: [3.5350, 6.4410], d: 1 }, 'Ikeja': { c: [3.3515, 6.6018], d: 1 },
+    'Lekki Phase I': { c: [3.4723, 6.4478], d: 1 }, 'Victoria Island': { c: [3.4219, 6.4281], d: 1 },
+    'Ikoyi': { c: [3.4260, 6.4520], d: 1 }, 'Banana Island': { c: [3.4540, 6.4610], d: 1 }, 'Eko Atlantic': { c: [3.4020, 6.4140], d: 1 }
+  };
+  var BANDS = [[800000, '#B7DCC6'], [1500000, '#7CC09A'], [3000000, '#3F9E6A'], [6000000, '#14703F'], [Infinity, '#0A3D22']];
+  var BAND_NAMES = ['Under \u20A60.8m', '\u20A60.8m to 1.5m', '\u20A61.5m to 3m', '\u20A63m to 6m', '\u20A66m and above'];
+  var NONE = '#D5D9D0';
+  var type = 'two', picked = '', map = null, started = false, tilted = true, markers = [], current = {};
+
+  function bandColor(v) { for (var i = 0; i < BANDS.length; i++) if (v < BANDS[i][0]) return BANDS[i][1]; return BANDS[4][1]; }
+  function heightOf(v) { return Math.sqrt(v / 1e6) * 6000; }
+
+  function dataFor(area, t) {
+    var row = L.estimateFor(area, t);
+    if (row) {
+      var b = L.blendOf(row);
+      return { area: area, type: t, value: b ? b.value : row.typical,
+        low: b ? (row.low != null ? Math.min(row.low, b.min) : null) : row.low, high: b ? (row.high != null ? Math.max(row.high, b.max) : null) : row.high,
+        n: b ? b.n : 0, source: L.SRC[row.src], date: row.dlabel, crowdOnly: false };
+    }
+    var c = L.crowdRows().filter(function (r) { return r.area === area && r.type === t; })[0];
+    if (c) return { area: area, type: t, value: c.typical, low: c.low, high: c.high, n: c.n, source: '', date: '', crowdOnly: true };
+    return null;
+  }
+
+  function ring(lng, lat, km) {
+    var pts = [], k = Math.cos(lat * Math.PI / 180);
+    for (var i = 0; i <= 14; i++) { var a = i / 14 * 2 * Math.PI; pts.push([lng + Math.cos(a) * km / (111.32 * k), lat + Math.sin(a) * km / 110.57]); }
+    return [pts];
+  }
+
+  function compute() {
+    current = {};
+    L.AREAS.forEach(function (a) { current[a] = dataFor(a, type); });
+  }
+
+  function geo() {
+    return { type: 'FeatureCollection', features: L.AREAS.filter(function (a) { return PLACE[a]; }).map(function (a) {
+      var d = current[a], p = PLACE[a];
+      return { type: 'Feature', properties: { area: a, h: d ? heightOf(d.value) : 250, c: d ? bandColor(d.value) : NONE },
+        geometry: { type: 'Polygon', coordinates: ring(p.c[0], p.c[1], 1.5) } };
+    }) };
+  }
+
+  function renderChips() {
+    var box = $('type-chips'); box.textContent = '';
+    Object.keys(L.TYPES).forEach(function (k) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = L.TYPES[k];
+      b.setAttribute('aria-pressed', String(k === type));
+      b.addEventListener('click', function () { type = k; update(); });
+      box.appendChild(b);
+    });
+  }
+
+  function renderLegend() {
+    var box = $('legend'); box.textContent = '';
+    BANDS.forEach(function (b, i) { var s = document.createElement('span'); var sw = document.createElement('i'); sw.style.background = b[1]; s.appendChild(sw); s.appendChild(document.createTextNode(BAND_NAMES[i])); box.appendChild(s); });
+    var s = document.createElement('span'), sw = document.createElement('i'); sw.style.background = NONE; s.appendChild(sw); s.appendChild(document.createTextNode('No data yet')); box.appendChild(s);
+  }
+
+  function renderList() {
+    var box = $('list'); box.textContent = '';
+    var have = L.AREAS.filter(function (a) { return current[a]; }).sort(function (x, y) { return current[y].value - current[x].value; });
+    var none = L.AREAS.filter(function (a) { return !current[a]; });
+    function btn(a) {
+      var d = current[a], b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', String(a === picked));
+      var nm = document.createElement('span'); nm.textContent = a; b.appendChild(nm);
+      var v = document.createElement('span'); v.className = 'v' + (d ? '' : ' nodata'); v.textContent = d ? L.short(d.value) : 'No data yet'; b.appendChild(v);
+      var n = document.createElement('span'); n.className = 'n'; n.textContent = d ? (d.n ? d.n + ' community reports' : (d.crowdOnly ? 'Community reports' : 'Published figure')) : ''; if (d) b.appendChild(n);
+      b.addEventListener('click', function () { select(a, true); });
+      return b;
+    }
+    have.forEach(function (a) { box.appendChild(btn(a)); });
+    if (none.length) { var h = document.createElement('h3'); h.textContent = 'No ' + L.TYPES[type].toLowerCase() + ' data yet'; box.appendChild(h); none.forEach(function (a) { box.appendChild(btn(a)); }); }
+    var cov = have.length + ' of ' + L.AREAS.length + ' areas have a ' + L.TYPES[type].toLowerCase() + ' figure.' + (have.length < L.AREAS.length ? ' Submitted rents fill the rest in.' : '');
+    $('coverage').textContent = cov;
+  }
+
+  function row(dl, k, v) { var dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = k; dd.textContent = v; dl.appendChild(dt); dl.appendChild(dd); }
+  function renderDetail() {
+    var box = $('detail'); box.textContent = '';
+    if (!picked) { var h = document.createElement('h3'); h.textContent = 'Pick an area'; var p = document.createElement('p'); p.className = 'muted'; p.textContent = 'Tap a column on the map or an area in the list.'; box.appendChild(h); box.appendChild(p); return; }
+    var d = current[picked], h3 = document.createElement('h3'); h3.textContent = picked + ', ' + L.TYPES[type].toLowerCase(); box.appendChild(h3);
+    if (!d) { var p2 = document.createElement('p'); p2.className = 'muted'; p2.textContent = 'No figure for this flat type yet. Be the first to report one.'; box.appendChild(p2); var a = document.createElement('a'); a.href = '/#submit'; a.className = 'btn btn-sm'; a.style.marginTop = '10px'; a.textContent = 'Submit a rent'; box.appendChild(a); return; }
+    var big = document.createElement('div'); big.className = 'big'; big.textContent = '\u20A6' + Math.round(d.value).toLocaleString('en-NG') + ' a year'; box.appendChild(big);
+    var dl = document.createElement('dl');
+    if (d.low != null && d.high != null) row(dl, 'Range', '\u20A6' + Math.round(d.low).toLocaleString('en-NG') + ' to \u20A6' + Math.round(d.high).toLocaleString('en-NG'));
+    row(dl, 'Based on', d.crowdOnly ? 'Community reports only (' + d.n + ')' : d.source + (d.date ? ', ' + d.date : '') + (d.n ? ', blended with ' + d.n + ' community reports' : ''));
+    box.appendChild(dl);
+  }
+
+  function renderLabels() {
+    markers.forEach(function (m) { m.remove(); }); markers = [];
+    if (!map) return;
+    L.AREAS.forEach(function (a) {
+      var p = PLACE[a]; if (!p) return;
+      var d = current[a], el = document.createElement('div');
+      el.className = 'lbl' + (d ? '' : ' off') + (p.d ? ' dense' : '');
+      el.textContent = d ? a + ' ' + L.short(d.value) : a;
+      markers.push(new maplibregl.Marker({ element: el, anchor: 'top', offset: [0, 4] }).setLngLat(p.c).addTo(map));
+    });
+  }
+
+  function select(a, fly) {
+    picked = a; renderList(); renderDetail();
+    if (fly && map && PLACE[a]) map.flyTo({ center: PLACE[a].c, zoom: Math.max(map.getZoom(), 10.8), duration: 900 });
+    if (fly) $('detail').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function update() {
+    compute(); renderChips(); renderList(); renderDetail();
+    if (map && map.getSource('cols')) { map.getSource('cols').setData(geo()); renderLabels(); }
+  }
+
+  function hasGL() { try { var c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; } }
+  function note(t) { var n = $('map-note'); n.textContent = t; n.hidden = !t; }
+  var BOUNDS = [[3.12, 6.38], [3.72, 6.70]];
+  function home() { map.fitBounds(BOUNDS, { padding: { top: 70, bottom: 40, left: 16, right: 16 }, pitch: tilted ? 55 : 0, bearing: tilted ? -15 : 0, duration: 800 }); }
+
+  function start() {
+    if (started) return; started = true;
+    $('start').hidden = true;
+    if (!hasGL()) { $('start').hidden = false; $('start').querySelector('p').textContent = 'Your browser cannot draw the 3D map. The list below has the same figures.'; $('start-btn').hidden = true; return; }
+    $('tools').hidden = false;
+    map = new maplibregl.Map({ container: 'map', style: 'https://tiles.openfreemap.org/styles/positron', center: [3.4, 6.52], zoom: 9.2, pitch: 55, bearing: -15, maxPitch: 70, attributionControl: { compact: true } });
+    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true, showCompass: true }), 'bottom-right');
+    var timer = setTimeout(function () { if (!map.loaded()) note('The map is slow to load. The list below has the same figures.'); }, 15000);
+    map.on('error', function (e) { if (!map.isStyleLoaded()) note('The map could not load. The list below has the same figures.'); });
+    map.on('load', function () {
+      clearTimeout(timer); note('');
+      map.addSource('cols', { type: 'geojson', data: geo() });
+      map.addLayer({ id: 'cols', type: 'fill-extrusion', source: 'cols', paint: { 'fill-extrusion-height': ['interpolate', ['exponential', 2], ['zoom'], 9, ['get', 'h'], 13, ['/', ['get', 'h'], 16]], 'fill-extrusion-base': 0, 'fill-extrusion-color': ['get', 'c'], 'fill-extrusion-opacity': 0.94 } });
+      map.on('click', 'cols', function (e) { if (e.features && e.features[0]) select(e.features[0].properties.area, false); });
+      map.on('mouseenter', 'cols', function () { map.getCanvas().style.cursor = 'pointer'; });
+      map.on('mouseleave', 'cols', function () { map.getCanvas().style.cursor = ''; });
+      var dense = function () { $('map').classList.toggle('hide-dense', map.getZoom() < 10.6); };
+      map.on('zoom', dense); dense();
+      renderLabels(); home();
+    });
+  }
+
+  $('start-btn').addEventListener('click', start);
+  $('tilt').addEventListener('click', function () { tilted = !tilted; this.textContent = tilted ? 'Top view' : '3D view'; if (map) map.easeTo({ pitch: tilted ? 55 : 0, bearing: tilted ? -15 : 0, duration: 600 }); });
+  $('reset').addEventListener('click', function () { if (map) home(); });
+
+  renderLegend(); compute(); renderChips(); renderList(); renderDetail();
+  L.loadCrowd().then(update).catch(function () {});
+  var auto = window.innerWidth >= 900 && !(navigator.connection && navigator.connection.saveData);
+  if (auto) start();
+})();
+</script>
+</body>
+</html>
